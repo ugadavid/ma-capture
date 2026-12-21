@@ -10,7 +10,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using MaCapture;
 
-static class Recette
+static partial class Recette
 {
     static readonly string Output = Path.GetFullPath("tests/obj/recette");
     static Window window;
@@ -188,6 +188,24 @@ static class Recette
         Proof("G05");
         Check(!All<ScrollViewer>().Any(x => x.ScrollableHeight > 0), "liste de référence sans défilement");
         Check(Titles().Length == 10, "liste complète");
+        void SortBy(string label)
+        {
+            Click("Tri");
+            var option = PresentationSource.CurrentSources.OfType<PresentationSource>()
+                .Where(s => s.RootVisual != null).SelectMany(s => Find<Button>(s.RootVisual))
+                .Single(b => Name(b) == label);
+            option.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Layout();
+        }
+        SortBy("Date (ancien)");
+        Check(Titles()[0] == "Ouvrir Architecture REPLI4C", "tri ancien en démonstration");
+        Click(Titles()[0]);
+        Check(Field("Description").Text == "Schéma documentaire", "première ligne après tri");
+        Click("Bibliothèque");
+        SortBy("Date (récent)");
+        Click("Édition");
+        Check(Field("Description").Text == "Schéma documentaire", "fiche active conservée après nouveau tri");
+        Click("Bibliothèque");
         Click("Mosaïque");
         Click("Interface");
         Click("Retirer des favoris");
@@ -259,7 +277,7 @@ static class Recette
         window = workshop.Bar;
         window.Hide();
 
-        var normal = new Workshop(false, new Journal("temoin", false, Output));
+        var normal = new Workshop(false, new Journal("vide-mc008", false, Output));
         normal.ShowBar(Stopwatch.GetTimestamp());
         window = normal.Bar;
         Proof("G02");
@@ -276,6 +294,8 @@ static class Recette
         Click("Bibliothèque");
         Click("Nouvelle capture");
         Check(normal.Bar.IsVisible && !window.IsVisible, "retour bandeau");
+        normal.Bar.Hide();
+        TestLibrary();
         var lines = log.Read().Split(Environment.NewLine).Select(s => JsonDocument.Parse(s).RootElement).ToArray();
         var last = lines[0].GetProperty("session").GetString();
         var events = lines.Where(e => e.GetProperty("session").GetString() == last).ToArray();
