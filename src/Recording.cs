@@ -13,8 +13,7 @@ sealed partial class Workshop
             long start = Stopwatch.GetTimestamp();
             try
             {
-                var png = WorkingPng.Decode(archive.Original(item.ImageId!.Value));
-                archive.Verify(item, png.Bytes);
+                var png = WorkingPng.Decode(archive.OpenRecord(item));
                 original = png;
                 source = "Bibliothèque";
             }
@@ -89,9 +88,9 @@ sealed partial class Workshop
                         draft = draft with { Id = stored.Id };
                     }
                 }
-                var item = draft;
+                var item = draft with { Size = (png.Image.PixelWidth, png.Image.PixelHeight, png.Bytes.Length) };
                 var saved = records.Find(x => x.Id == item.Id);
-                if (saved == null || !saved.Marks.SequenceEqual(item.Marks))
+                if (saved?.Preview == null || !saved.Marks.SequenceEqual(item.Marks))
                 {
                     var thumbnail = png.Thumbnail(item.Marks);
                     item = item with { Thumbnail = thumbnail, Preview = WorkingPng.Decode(thumbnail).Image };
@@ -149,7 +148,7 @@ sealed partial class Workshop
             {
                 if (linked.Date != state!.DateCapture) throw new InvalidDataException();
                 png ??= WorkingPng.Decode(archive.Original(linked.ImageId!.Value));
-                archive.Verify(linked with { Thumbnail = png.Thumbnail(linked.Marks) }, png.Bytes);
+                archive.Verify(linked.Preview == null ? linked : linked with { Thumbnail = png.Thumbnail(linked.Marks) }, png.Bytes);
             }
             if (png == null || (state != null && state.Sha256 != png.Digest))
                 throw new InvalidDataException();

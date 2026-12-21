@@ -9,6 +9,7 @@ sealed partial class Workshop
     readonly bool demo;
     readonly Journal log;
     readonly Archive archive;
+    internal int OriginalReads => archive.OriginalReads;
     readonly WorkFiles work;
     readonly DispatcherTimer protectTimer = new() { Interval = TimeSpan.FromMilliseconds(350) };
     readonly Grid root = new();
@@ -78,9 +79,9 @@ sealed partial class Workshop
         }
         Main.PreviewMouseDown += (_, e) =>
         {
-            // Le deuxième clic de la confirmation peut tomber sur la vue qui la remplace.
-            if (dialogClosed && e.ClickCount > 1) { e.Handled = true; return; }
-            dialogClosed = false;
+            // Le deuxième clic sur une confirmation ou une fiche peut tomber sur la vue qui la remplace.
+            if (ignoreRepeatClick && e.ClickCount > 1) { e.Handled = true; return; }
+            ignoreRepeatClick = false;
             priorFocus = Keyboard.FocusedElement as TextBox;
         };
         Main.PreviewKeyUp += (_, _) => priorFocus = null;
@@ -88,9 +89,10 @@ sealed partial class Workshop
         {
             if (page.Children.Count == 0 || e.PreviousSize.Width == 0) return;
             if (Breakpoint(e.PreviousSize.Width) != Breakpoint(e.NewSize.Width)) Render();
-            else if (!editing && !list && e.WidthChanged) Populate();
         };
     }
+
+    double LayoutWidth => Main.WindowState == WindowState.Maximized ? Main.ActualWidth : Main.Width;
 
     int Breakpoint(double width) => editing ? width switch { <= 760 => 0, <= 1050 => 1, _ => 2 }
         : width switch { <= 700 => 0, <= 930 => 1, <= 1120 => 2, _ => 3 };
@@ -200,8 +202,9 @@ sealed partial class Workshop
         Leave(() =>
         {
             var start = Stopwatch.GetTimestamp();
+            int reads = archive.OriginalReads;
             if (target != null && !LoadRecord(target)) return;
-            if (editor && draft == null && records.Count > 0 && !LoadRecord(records[0])) return;
+            if (editor && draft == null && records.Count > 0 && !LoadRecord(Matches().FirstOrDefault() ?? records[0])) return;
             editing = editor;
             FitHeight(editor ? 726 : list && Matches().Length == 10 ? 861 : 730);
             toast.Visibility = Visibility.Collapsed;
@@ -213,7 +216,10 @@ sealed partial class Workshop
             bool visible = Main.IsVisible && !Bar.IsVisible && (target == null || draft == target) &&
                 (editor ? titleField.IsVisible && (draft == null || FieldsMatch(draft)) &&
                 (demo || draft == null || (picture.IsVisible && ImageShown())) : Displayed(list, Matches()));
-            log.Check("navigation", editor ? "éditeur" : "bibliothèque", visible ? (editor ? "éditeur visible" : "bibliothèque visible") : "vue absente",
+            int loaded = archive.OriginalReads - reads;
+            visible &= editor || loaded == 0;
+            string destination = !editor ? "bibliothèque" : draft == null ? "éditeur vide" : $"éditeur · fiche {draft.Id}";
+            log.Check("navigation", destination, visible ? $"{destination} visible · lectures PNG {loaded}" : "vue ou lectures incohérentes",
                 visible, "contenu installé", start);
         });
     }
@@ -223,6 +229,7 @@ sealed partial class Workshop
         // Un changement de largeur peut reconstruire les colonnes pendant une saisie.
         var field = textInput == null ? null : textLayer.Children[0];
         if (field != null) textLayer.Children.Remove(field);
+        RememberPosition();
         page.Children.Clear();
         page.Background = BrushOf(editing ? "#f5f6fc" : "#f7f8fd");
         void Insert(UIElement item, Dock side)
@@ -242,7 +249,7 @@ sealed partial class Workshop
 
     Border Header()
     {
-        bool narrow = Main.Width <= (editing ? 1050 : 1120);
+        bool narrow = LayoutWidth <= (editing ? 1050 : 1120);
         Border Section(UIElement child, int width)
         {
             var b = Size(Box(child, "Transparent", edge: "#e6e8f0"), width, 0);
@@ -266,8 +273,8 @@ sealed partial class Workshop
         var tools = Row(IconButton(editing ? Symbol.Help : Symbol.Question, "Aide", () => Help(Main)),
             IconButton(editing ? Symbol.Exit : Symbol.Cross, "Fermer", Quit).Pad(7)).Pad(0, 0, 14);
         heading = Label("", 16, "#25304e", Heavy);
-        heading.Text = editing ? DraftTitle : $"Bibliothèque — {records.Count} captures";
-        heading.FontSize = Main.Width <= 930 ? 13 : editing ? 17 : 16;
+        heading.Text = editing ? DraftTitle : $"Bibliothèque — {records.Count} capture{(records.Count == 1 ? "" : "s")}";
+        heading.FontSize = LayoutWidth <= 930 ? 13 : editing ? 17 : 16;
         heading.FontWeight = editing ? Bold : Heavy;
         var sub = demo ? editing ? draft == null ? "Démonstration" : "800 × 500 px · Démonstration" : "Ma collection locale de démonstration"
             : editing ? draft == null ? "Aucune capture en cours" : $"{Dimensions} · {source}" : "Ma collection locale";
@@ -302,7 +309,7 @@ sealed partial class Workshop
         timer.Start();
     }
 
-    bool dialogClosed;
+    bool ignoreRepeatClick;
 
     void Dialog(string title, string message, TextBox? input, params (string name, Action? apply, bool primary)[] choices)
     {
@@ -329,7 +336,7 @@ sealed partial class Workshop
         void Finish(Action action)
         {
             if (!root.Children.Contains(overlay)) return;
-            dialogClosed = true;
+            ignoreRepeatClick = true;
             root.Children.Remove(overlay);
             page.IsHitTestVisible = true;
             cancelDialog = null;

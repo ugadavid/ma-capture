@@ -7,6 +7,7 @@ record Sample(int Id, string Title, DateTime Date, string Category, string Tags,
     string Comment, bool Favorite, int Variant, Mark[] Marks)
 {
     internal long? ImageId { get; init; }
+    internal (int Width, int Height, int Bytes) Size { get; init; }
     internal byte[]? Thumbnail { get; init; }
     internal ImageSource? Preview { get; init; }
     internal string[] Keywords => Tags.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
@@ -65,7 +66,7 @@ static class Samples
 
     static DrawingGroup Scene(int v)
     {
-        var group = new DrawingGroup();
+        var group = new DrawingGroup { ClipGeometry = new RectangleGeometry(new Rect(0, 0, 800, 500)) };
         using var d = group.Open();
         void Fill(string c, int x = 0, int y = 0, int w = 800, int h = 500) => d.DrawRectangle(BrushOf(c), null, new(x, y, w, h));
         void Oval(string c, int x, int y, int rx, int ry) => d.DrawEllipse(BrushOf(c), null, new(x, y), rx, ry);

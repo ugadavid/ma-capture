@@ -52,7 +52,8 @@ sealed class Archive(string directory)
                 description TEXT NOT NULL DEFAULT '', commentaire TEXT NOT NULL DEFAULT '',
                 categorie_id INTEGER REFERENCES Categories(id),
                 favori INTEGER NOT NULL DEFAULT 0 CHECK(favori IN (0,1)),
-                annotations_json TEXT NOT NULL DEFAULT '[]', miniature BLOB
+                annotations_json TEXT NOT NULL DEFAULT '[]', miniature BLOB,
+                largeur INTEGER NOT NULL, hauteur INTEGER NOT NULL, octets_png INTEGER NOT NULL
             );
             CREATE TABLE IF NOT EXISTS CaptureTags(
                 capture_id INTEGER NOT NULL REFERENCES Captures(id) ON DELETE CASCADE,
@@ -71,7 +72,7 @@ sealed class Archive(string directory)
                coalesce((SELECT nom FROM Categories WHERE id=categorie_id), ''),
                coalesce((SELECT group_concat(t.nom, ', ' ORDER BY ct.rowid)
                          FROM CaptureTags ct JOIN Tags t ON t.id=ct.tag_id
-                         WHERE ct.capture_id=Captures.id), '')
+                         WHERE ct.capture_id=Captures.id), ''), largeur, hauteur, octets_png
         FROM Captures
         """;
 
@@ -81,7 +82,10 @@ sealed class Archive(string directory)
         return new Sample(row.GetInt32(0), row.GetString(2), date, row.GetString(9), row.GetString(10),
             row.GetString(6), row.GetString(7), row.GetBoolean(8), 0,
             Mark.Validate(JsonSerializer.Deserialize<Mark[]>(row.GetString(5), Mark.Json)))
-            { ImageId = row.GetInt64(1), Thumbnail = (byte[])row[4] };
+            {
+                ImageId = row.GetInt64(1), Thumbnail = row[4] as byte[],
+                Size = (row.GetInt32(11), row.GetInt32(12), row.GetInt32(13))
+            };
     }
 
     internal string[] Names(bool tags)
@@ -105,7 +109,15 @@ sealed class Archive(string directory)
         while (rows.Read())
         {
             var item = Read(rows);
-            items.Add(item with { Preview = WorkingPng.Decode(item.Thumbnail!).Image });
+            if (item.Thumbnail != null)
+            {
+                try { item = item with { Preview = WorkingPng.Decode(item.Thumbnail).Image }; }
+                catch (Exception ex) when (ex is FileFormatException or NotSupportedException or IOException or ArgumentException)
+                {
+                    // L’aperçu est facultatif. Ne pas aller chercher l’original en parcourant les fiches.
+                }
+            }
+            items.Add(item);
         }
         return items;
     }
@@ -126,6 +138,15 @@ sealed class Archive(string directory)
         return ByImage(db, imageId);
     }
 
+    internal int OriginalReads { get; private set; }
+
+    internal byte[] OpenRecord(Sample item)
+    {
+        long id = item.ImageId!.Value;
+        CheckRecord(Linked(id), item);
+        return Original(id);
+    }
+
     internal byte[] Original(long imageId)
     {
         using var db = Open("images");
@@ -133,7 +154,9 @@ sealed class Archive(string directory)
         sql.CommandText = "SELECT blob, sha256 FROM Images WHERE id=$id";
         sql.Parameters.AddWithValue("$id", imageId);
         using var row = sql.ExecuteReader();
-        if (!row.Read() || row[0] is not byte[] bytes || row[1] is not byte[] hash ||
+        if (!row.Read()) throw new InvalidDataException();
+        OriginalReads++;
+        if (row[0] is not byte[] bytes || row[1] is not byte[] hash ||
             !SHA256.HashData(bytes).AsSpan().SequenceEqual(hash)) throw new InvalidDataException();
         return bytes;
     }
@@ -172,11 +195,12 @@ sealed class Archive(string directory)
     static void CheckRecord(Sample? actual, Sample expected)
     {
         if (actual == null || actual.Id != expected.Id || actual.ImageId != expected.ImageId ||
-            actual.Title != expected.Title || actual.Date != expected.Date || actual.Favorite != expected.Favorite ||
+            actual.Size != expected.Size || actual.Title != expected.Title || actual.Date != expected.Date || actual.Favorite != expected.Favorite ||
             actual.Description != expected.Description || actual.Comment != expected.Comment ||
             actual.Category != expected.Category || actual.Tags != expected.Tags ||
             !actual.Marks.SequenceEqual(expected.Marks) ||
-            !actual.Thumbnail!.AsSpan().SequenceEqual(expected.Thumbnail)) throw new InvalidDataException();
+            (actual.Thumbnail == null) != (expected.Thumbnail == null) ||
+            !actual.Thumbnail.AsSpan().SequenceEqual(expected.Thumbnail)) throw new InvalidDataException();
     }
 
     internal Sample Write(Sample item)
@@ -206,10 +230,13 @@ sealed class Archive(string directory)
         sql.Parameters.AddWithValue("$marks", JsonSerializer.Serialize(item.Marks, Mark.Json));
         if (item.Id == 0)
         {
+            sql.Parameters.AddWithValue("$width", item.Size.Width);
+            sql.Parameters.AddWithValue("$height", item.Size.Height);
+            sql.Parameters.AddWithValue("$bytes", item.Size.Bytes);
             sql.CommandText = """
                 INSERT INTO Captures(image_id,titre,date_capture,miniature,annotations_json,
-                                     description,commentaire,categorie_id)
-                VALUES($image,$title,$date,$preview,$marks,$description,$comment,$category) RETURNING id
+                                     description,commentaire,categorie_id,largeur,hauteur,octets_png)
+                VALUES($image,$title,$date,$preview,$marks,$description,$comment,$category,$width,$height,$bytes) RETURNING id
                 """;
             sql.Parameters.AddWithValue("$date", item.Date.ToString("O", CultureInfo.InvariantCulture));
             int id = checked((int)(long)(sql.ExecuteScalar() ?? throw new InvalidDataException()));

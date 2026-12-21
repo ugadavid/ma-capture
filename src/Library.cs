@@ -11,10 +11,70 @@ sealed partial class Workshop
     TextBlock count = null!;
     TextBox searchField = null!;
     Button mosaicButton = null!, listButton = null!;
-    int Columns => Breakpoint(Main.Width) + 2;
+    int Columns => Breakpoint(LayoutWidth) + 2;
+
+    ScrollViewer? viewport;
+    int anchorId;
+    double anchorY, scrollY, scrollX;
+
+    IEnumerable<Border> Entries() => results.Child switch
+    {
+        Grid cards => cards.Children.OfType<Border>(),
+        Border { Child: StackPanel rows } => rows.Children.OfType<Border>(),
+        _ => []
+    };
+
+    // Le survol décale visuellement la carte de deux pixels, sans déplacer sa ligne.
+    double EntryTop(Border box) => box.TranslatePoint(new(), results).Y
+        - ((box.RenderTransform as TranslateTransform)?.Y ?? 0);
+
+    // Ancrer la fiche visible par identité, même si sa position dans le catalogue change.
+    void RememberPosition()
+    {
+        if (viewport is not { IsVisible: true }) return;
+        scrollY = viewport.VerticalOffset;
+        if (viewport.HorizontalScrollBarVisibility != ScrollBarVisibility.Disabled)
+            scrollX = viewport.HorizontalOffset;
+        anchorId = 0;
+        foreach (var box in Entries())
+        {
+            var entry = (Entry)box.Tag;
+            double y = EntryTop(box) - scrollY;
+            if (y + box.ActualHeight <= 0 || y >= viewport.ViewportHeight) continue;
+            if (anchorId != 0 && entry.Id != draft?.Id) continue;
+            anchorId = entry.Id;
+            anchorY = y;
+            if (anchorId == draft?.Id) break;
+        }
+    }
+
+    void RestorePosition(object sender, RoutedEventArgs args)
+    {
+        if (sender != viewport || viewport == null) return;
+        var box = Entries().FirstOrDefault(b => ((Entry)b.Tag).Id == anchorId);
+        double offset = scrollY;
+        if (box != null)
+        {
+            double top = EntryTop(box);
+            if (scrollY > 0 || top + box.ActualHeight > viewport.ViewportHeight)
+                offset = top - Math.Clamp(anchorY, 1 - box.ActualHeight, Math.Max(0, viewport.ViewportHeight - box.ActualHeight));
+        }
+        viewport.ScrollToVerticalOffset(offset);
+        if (list) viewport.ScrollToHorizontalOffset(scrollX);
+    }
+
+    void Pending(Control control)
+    {
+        if (demo) return;
+        control.IsEnabled = false;
+        control.Opacity = .82;
+        control.ToolTip = $"{System.Windows.Automation.AutomationProperties.GetName(control)} · prévu avec MC-009";
+        ToolTipService.SetShowOnDisabled(control, true);
+    }
 
     Sample[] Matches()
     {
+        if (!demo) return records.OrderByDescending(x => x.Date).ThenByDescending(x => x.Id).ToArray();
         IEnumerable<Sample> items = records.Where(x => filter switch
         {
             "" => true,
@@ -38,7 +98,7 @@ sealed partial class Workshop
 
     UIElement Library()
     {
-        int sidebarWidth = Main.Width <= 930 ? 165 : Main.Width <= 1120 ? 175 : 194;
+        int sidebarWidth = LayoutWidth <= 930 ? 165 : LayoutWidth <= 1120 ? 175 : 194;
         var side = Stack();
         void FilterButton(string key, Symbol icon, string label, int n, bool category = false)
         {
@@ -46,19 +106,20 @@ sealed partial class Workshop
             var badge = Box(Label(n.ToString(), 10, active ? "#653ccb" : "#7a8195", Heavy), active ? "#dcd2ff" : "#edf0f7", 8);
             badge.Padding = new(6, 2, 6, 2);
             badge.VerticalAlignment = VerticalAlignment.Center;
-            var text = Label(label, category ? 11.5 : 12, active ? "#5638b9" : "#465471", category && !active ? FontWeights.Normal : Semi);
+            var text = Label(label, sidebarWidth < 190 ? 10 : category ? 11.5 : 12, active ? "#5638b9" : "#465471", category && !active ? FontWeights.Normal : Semi);
             var contents = Docked(Dock.Left, Icon(icon, category ? 17 : 18, active ? Violet : "#64718f").Pad(0, 0, category ? 7 : 9), Docked(Dock.Right, badge, text));
             var button = Btn(label, contents, () => { filter = key; Render(); }, 0, category ? 32 : 38, active ? "#ede7ff" : "Transparent");
             button.Padding = new(sidebarWidth < 190 ? 4 : 9, 0, 4, 0);
             button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             button.ToolTip = $"{label} · {n}";
+            Pending(button);
             side.Children.Add(button.Pad(0, 0, 0, category ? 3 : 4));
         }
         FilterButton("", Symbol.Grid, "Toutes les captures", records.Count);
         FilterButton("*", Symbol.Star, "Favoris", records.Count(x => x.Favorite));
         FilterButton("-", Symbol.Unfiled, "À classer", records.Count(x => x.Category == ""));
         var add = Btn("Nouvelle catégorie", Icon(Symbol.Add, 17, Violet), AddCategory, 25, 25, White, Edge, 8);
-        Available(add, demo);
+        Pending(add);
         side.Children.Add(Size(Box(null, "#e7e9f2"), 0, 1).Pad(0, 9));
         side.Children.Add(Docked(Dock.Right, add, Label("CATÉGORIES", 11, Ink, Bold)).Pad(7, 14, 7, 11));
         foreach (var category in Categories) FilterButton(":" + category, Symbol.Folder, category, records.Count(x => x.Category == category), true);
@@ -81,13 +142,24 @@ sealed partial class Workshop
         const string all = "Tous les tags";
         var tagChoice = Choice("Tags", tag == "" ? all : tag, [all, .. tags], val => { tag = val == all ? "" : val; Populate(); }, 125, 40, Symbol.Filter);
         var order = Choice("Tri", sort, ["Date (récent)", "Date (ancien)", "Titre (A → Z)", "Titre (Z → A)"], val => { sort = val; Populate(); }, 125, 40, Symbol.Sort);
+        Pending(searchField);
+        Pending(tagChoice);
+        Pending(order);
         var choices = Row(tagChoice, order.Pad(10));
         var controls = Docked(Dock.Left, toggle.Pad(1, 0, 10), find);
-        Panel top = Main.Width <= 930 ? Stack(controls, choices.Pad(1, 6)) : Docked(Dock.Right, choices.Pad(10, 0, 1), controls);
+        Panel top = LayoutWidth <= 930 ? Stack(controls, choices.Pad(1, 6)) : Docked(Dock.Right, choices.Pad(10, 0, 1), controls);
         count = Label("", 11, "#9499ad");
         results = Box(null, "Transparent");
         Populate();
-        var body = Docked(Dock.Top, top, count.Pad(2, 10, 0, 9), Scroll(results, list)).Pad(15, 13, 15, list ? 16 : 18);
+        viewport = Scroll(results, list);
+        if (list)
+        {
+            // Le défilement horizontal donne une largeur infinie à la mesure des titres.
+            results.MinWidth = 862;
+            results.SetBinding(FrameworkElement.WidthProperty, new System.Windows.Data.Binding(nameof(ScrollViewer.ViewportWidth)) { Source = viewport });
+        }
+        viewport.Loaded += RestorePosition;
+        var body = Docked(Dock.Top, top, count.Pad(2, 10, 0, 9), viewport).Pad(15, 13, 15, list ? 16 : 18);
         return Docked(Dock.Left, sidebar, body);
     }
 
@@ -116,7 +188,6 @@ sealed partial class Workshop
         {
             var rows = Stack(TableRow(null));
             foreach (var item in items) rows.Children.Add(TableRow(item));
-            rows.MinWidth = 860;
             var table = Box(rows, White, 12, "#e5e8f1");
             rows.SizeChanged += (_, _) => rows.Clip = new RectangleGeometry(new Rect(rows.RenderSize), 11, 11);
             table.VerticalAlignment = Top;
@@ -156,7 +227,9 @@ sealed partial class Workshop
             var item = expected[i];
             if (entries[i].Tag is not Entry entry || entry.Id != item.Id || !entry.Title.IsVisible ||
                 entry.Title.ActualWidth <= 0 || entry.Title.Text != item.Title || !entry.Star.IsVisible ||
-                entry.Star.ToolTip as string != StarText(item)) return false;
+                !entry.Preview.IsVisible || entry.Preview.ActualWidth <= 0 ||
+                (!demo && (entry.Preview as Image)?.Source != item.Preview) ||
+                System.Windows.Automation.AutomationProperties.GetName(entry.Star) != StarText(item)) return false;
         }
         return true;
     }
@@ -165,6 +238,7 @@ sealed partial class Workshop
     {
         if (target == list) return;
         var start = Stopwatch.GetTimestamp();
+        int reads = archive.OriginalReads;
         var expected = Matches();
         string wanted = (target ? "liste" : "mosaïque") + $" · {expected.Length} fiches ordonnées et distinctes";
         bool previous = list;
@@ -181,21 +255,25 @@ sealed partial class Workshop
             Render();
         }
         BlockNextRender = false;
-        bool ok = Displayed(target, expected);
+        bool ok = Displayed(target, expected) && archive.OriginalReads == reads;
         if (ok) toast.Visibility = Visibility.Collapsed;
         string observed = $"{(target ? "liste" : "mosaïque")} visible · {expected.Length} fiches relues dans l’ordre";
         if (!ok)
         {
             list = previous;
-            Render();
+            if (!Displayed(previous, expected))
+            {
+                FitHeight(previous && expected.Length == 10 ? 861 : 730);
+                Render();
+            }
             bool restored = Displayed(previous, expected);
             observed = restored ? "vue cible absente, vue précédente vérifiée" : "vue cible absente, restauration non confirmée";
             Notify(restored ? "Changement de vue impossible. La vue précédente est conservée." : "Affichage incomplet. Vérifie la vue précédente.");
         }
-        log.Check("changement de vue", wanted, observed, ok, ok ? "contenu relu" : "vue initiale vérifiée, demande acceptée", start, component: "Bibliothèque");
+        log.Check("changement de vue", wanted, $"{observed} · lectures PNG {archive.OriginalReads - reads}", ok, ok ? "contenu relu" : "vue initiale vérifiée, demande acceptée", start, component: "Bibliothèque");
     }
 
-    record Entry(int Id, TextBlock Title, Button Star);
+    record Entry(int Id, TextBlock Title, Button Star, FrameworkElement Preview);
     static string StarText(Sample item) => item.Favorite ? "Retirer des favoris" : "Ajouter aux favoris";
 
     Button Star(Sample item)
@@ -212,7 +290,7 @@ sealed partial class Workshop
             if (!ok) Notify("Favori modifié en mémoire. Affichage à vérifier.");
         }, 30, 28);
         button.ToolTip = StarText(item);
-        if (!demo) button.IsEnabled = false;
+        Pending(button);
         return button;
     }
 
@@ -222,17 +300,48 @@ sealed partial class Workshop
             text == "" ? "#f0f2f7" : category ? "#ede8ff" : "#e8f3ff", 6);
         chip.Padding = new(6, 4, 6, 4);
         chip.MinHeight = 22;
+        chip.MaxWidth = 105;
         chip.ToolTip = text;
         return chip;
     }
 
-    void Open(Sample item) => Navigate(true, item);
-
-    Image Preview(Sample item) => new()
+    void Open(Sample item)
     {
-        Source = demo ? Samples.Picture(item) : item.Preview,
-        Stretch = demo ? System.Windows.Media.Stretch.Fill : System.Windows.Media.Stretch.Uniform
-    };
+        ignoreRepeatClick = true;
+        Navigate(true, item);
+    }
+
+    Button Actions(Sample item)
+    {
+        Button menu = null!;
+        menu = IconButton(Symbol.More, "Actions", () =>
+        {
+            if (menu.IsVisible) Menu(menu, [("Ouvrir", () => Open(item)), ("Supprimer", () => Delete(item))]);
+        }, 30, "#75809a");
+        menu.ToolTip = "Actions pour " + item.Title;
+        return menu;
+    }
+
+    void BindEntry(Border box, Sample item, TextBlock title, Button star, Button menu, FrameworkElement preview)
+    {
+        box.Tag = new Entry(item.Id, title, star, preview);
+        System.Windows.Automation.AutomationProperties.SetAutomationId(box, $"capture-{item.Id}");
+        box.MouseLeftButtonDown += (_, e) =>
+        {
+            bool Hits(Button b) => new Rect(b.RenderSize).Contains(e.GetPosition(b));
+            if (e.ClickCount != 2 || Hits(star) || Hits(menu)) return;
+            e.Handled = true;
+            Open(item);
+        };
+    }
+
+    FrameworkElement Preview(Sample item) => !demo && item.Preview == null
+        ? new Border { Child = Icon(Symbol.Photos, 24, "#78849b"), Background = BrushOf("#edf0f7"), ToolTip = "Aperçu indisponible" }
+        : new Image
+        {
+            Source = demo ? Samples.Picture(item) : item.Preview,
+            Stretch = demo ? System.Windows.Media.Stretch.Fill : System.Windows.Media.Stretch.Uniform
+        };
 
     Button OpenButton(Sample item, UIElement content)
     {
@@ -255,24 +364,35 @@ sealed partial class Workshop
         };
         var title = Label(item.Title, 12, "#28334d", Heavy);
         var star = Star(item);
-        var meta = Docked(Dock.Right, star, Label(item.Date.ToString("d MMM yyyy"), 10.5, "#9298af"));
+        var menu = Actions(item);
+        var meta = Docked(Dock.Right, demo ? Row(menu, star) : Row(star, menu), Label(item.Date.ToString("d MMM yyyy"), 10.5, "#9298af"));
         var pills = new WrapPanel();
         pills.Children.Add(Chip(item.Category, true));
         foreach (string t in item.Keywords.Take(2)) pills.Children.Add(Chip(t).Pad(4));
         var card = Box(Stack(open, Stack(OpenButton(item, title), meta.Pad(0, 6, 0, 5), pills).Pad(10, 9, 10, 11)), White, 13, "#e2e5f0");
         card.VerticalAlignment = Top;
-        card.Tag = new Entry(item.Id, title, star);
+        BindEntry(card, item, title, star, menu, preview);
+        if (demo)
+        {
+            void Reveal() => menu.Opacity = card.IsMouseOver || card.IsKeyboardFocusWithin ? 1 : 0;
+            Reveal();
+            card.MouseEnter += (_, _) => Reveal();
+            card.MouseLeave += (_, _) => Reveal();
+            card.IsKeyboardFocusWithinChanged += (_, _) => Reveal();
+        }
+        var edge = draft?.Id == item.Id ? "#9578e7" : "#e2e5f0";
+        card.BorderBrush = BrushOf(edge);
         card.Background = Fade(White, "#fcfbff");
         Shadow(card);
         card.MouseEnter += (_, _) => { card.RenderTransform = new TranslateTransform(0, -2); card.BorderBrush = BrushOf("#bcb0ec"); Shadow(card, 18, 8, .14); };
-        card.MouseLeave += (_, _) => { card.RenderTransform = null; card.BorderBrush = BrushOf("#e2e5f0"); Shadow(card); };
+        card.MouseLeave += (_, _) => { card.RenderTransform = null; card.BorderBrush = BrushOf(edge); Shadow(card); };
         return card;
     }
 
     FrameworkElement TableRow(Sample? item)
     {
         var grid = new Grid();
-        int[] widths = [85, 209, 148, 154, 128, 94, 58, 48, 48];
+        int[] widths = demo ? [85, 209, 148, 154, 128, 94, 58, 48, 48] : [85, 190, 145, 148, 128, 100, 79, 48, 48];
         foreach (int width in widths) grid.ColumnDefinitions.Add(new() { Width = new GridLength(width, GridUnitType.Star) });
         void Cell(FrameworkElement child, int column)
         {
@@ -287,32 +407,34 @@ sealed partial class Workshop
             grid.Background = BrushOf("#f6f5fb");
             return grid;
         }
-        var preview = Size(Box(Preview(item), White, 5, Edge), 67, 43);
+        var image = Preview(item);
+        var preview = Size(Box(image, White, 5, Edge), 67, 43);
         var title = Label(item.Title, 11, "#2e3a54", Bold);
         Cell(OpenButton(item, preview), 0);
         Cell(OpenButton(item, title), 1);
         Cell(Docked(Dock.Left, Icon(Symbol.Folder, 17, "#7b65d5").Pad(0, 0, 7), Label(item.Category == "" ? "—" : item.Category, 11)), 2);
         var tags = Row();
         tags.ClipToBounds = true;
+        tags.ToolTip = item.Tags;
         foreach (string t in item.Keywords.Take(3)) tags.Children.Add(Chip(t).Pad(0, 0, 4));
         Cell(tags, 3);
         Cell(Label(item.Date.ToString("dd/MM/yyyy HH:mm"), 11), 4);
-        Cell(Label(demo ? "800 × 500" : "—", 11), 5);
-        Cell(Label(demo ? "Démo" : "—", 11, "#7d879b"), 6);
+        Cell(Label(demo ? "800 × 500" : $"{item.Size.Width} × {item.Size.Height}", 11), 5);
+        var bytes = item.Size.Bytes;
+        var size = Label(demo ? "Démo" : bytes < 1048576 ? $"{Math.Ceiling(bytes / 1024d)} Kio" : $"{bytes / 1048576d:0.#} Mio", 11, "#7d879b");
+        if (!demo) size.ToolTip = $"{bytes:N0} octets";
+        Cell(size, 6);
         var star = Star(item);
         Cell(star, 7);
-        Button menu = null!;
-        menu = IconButton(Symbol.More, "Actions", () =>
-        {
-            if (menu.IsVisible) Menu(menu, [("Ouvrir", () => Open(item)), ("Supprimer", () => Delete(item))]);
-        }, 30, "#75809a");
-        menu.ToolTip = "Actions pour " + item.Title;
+        var menu = Actions(item);
         Cell(menu, 8);
         var row = Size(Box(grid, White, 0, "#eceef5"), 0, 58);
-        row.Tag = new Entry(item.Id, title, star);
+        BindEntry(row, item, title, star, menu, image);
+        var background = draft?.Id == item.Id ? BrushOf("#eee8ff") : Brushes.White;
+        row.Background = background;
         row.BorderThickness = new(0, 0, 0, 1);
         row.MouseEnter += (_, _) => row.Background = BrushOf("#f7f3ff");
-        row.MouseLeave += (_, _) => row.Background = Brushes.White;
+        row.MouseLeave += (_, _) => row.Background = background;
         return row;
     }
 
@@ -349,8 +471,8 @@ sealed partial class Workshop
             {
                 if (!demo)
                 {
-                    bytes = editing ? original!.Bytes : archive.Original(target.ImageId!.Value);
-                    archive.Verify(target, bytes);
+                    bytes = editing ? original!.Bytes : archive.OpenRecord(target);
+                    if (editing) archive.Verify(target, bytes);
                 }
             }
             catch (Exception ex)
@@ -362,7 +484,7 @@ sealed partial class Workshop
 
             var title = target.Title.Length <= 80 ? target.Title : target.Title[..79] + "…";
             Dialog("Supprimer cette capture ?", demo ? "Retirer cette fiche de la bibliothèque de démonstration ?" :
-                $"« {title} » · {target.Date:dd/MM/yyyy HH:mm:ss}\nLa fiche, son image et ses annotations seront supprimées définitivement.", null,
+                $"« {title} » · {target.Date:dd/MM/yyyy HH:mm:ss} · n° {target.Id}\nLa fiche, son image et ses annotations seront supprimées définitivement.", null,
                 ("Annuler", () =>
                 {
                     bool ok = records.Contains(target) && (editing
@@ -371,7 +493,7 @@ sealed partial class Workshop
                     Exception? error = null;
                     try { if (!demo) archive.Verify(target, bytes!); }
                     catch (Exception ex) { ok = false; error = ex; }
-                    log.Check("suppression", "conserver la capture", ok ? "fiche, liens et image conservés" : "état non vérifié",
+                    log.Check("suppression", $"conserver la capture {target.Id}", ok ? "fiche, liens et image conservés" : "état non vérifié",
                         ok, "confirmation annulée", start, cancelled: true, cause: error);
                     if (!ok) Notify("Annulation demandée. Impossible de vérifier la capture.");
                 }, false),
@@ -397,7 +519,7 @@ sealed partial class Workshop
         {
             string message = imageRemoved ? "Image supprimée. Suppression de la fiche non confirmée." :
                 "Suppression de l’image non confirmée. La fiche reste dans le catalogue.";
-            log.Check("suppression", "retrait de la paire et des liens", message, false,
+            log.Check("suppression", $"retrait de la paire {target.Id} et des liens", message, false,
                 imageRemoved ? "image supprimée" : "confirmation reçue", start, cause: ex);
             if (imageRemoved)
             {
@@ -411,7 +533,7 @@ sealed partial class Workshop
         ForgetCurrent();
         if (editing) Navigate(false); else Render();
         bool ok = records.All(x => x.Id != target.Id) && Displayed(list, Matches());
-        log.Check("suppression", "retrait de la paire et des liens", ok ? "retrait et bibliothèque vérifiés" : "vue incohérente",
+        log.Check("suppression", $"retrait de la paire {target.Id} et des liens", ok ? "retrait et bibliothèque vérifiés" : "vue incohérente",
             ok, demo ? "retrait en mémoire" : "image, fiche et liens supprimés", start);
         Notify(ok ? "Capture supprimée." : "Capture supprimée. Affichage à vérifier.");
 
