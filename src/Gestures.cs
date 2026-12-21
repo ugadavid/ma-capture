@@ -59,7 +59,7 @@ sealed partial class Workshop
         var scale = Row(Mini(Symbol.Minus, "Zoom arrière", () => Step(-1)),
             Mini(Symbol.Plus, "Zoom avant", () => Step(1)).Pad(5),
             actual.Pad(5), Mini(Symbol.Fit, "Adapter", () => Zoom(null)).Pad(5));
-        var edit = Row(Mini(Symbol.Copy, "Copier l’image", () => Notify("Démonstration · aucune image copiée.")),
+        var edit = Row(Mini(Symbol.Copy, "Copier l’image annotée", () => Share(OutputFormat.Clipboard)),
             Mini(Symbol.Undo, "Annuler", () => History(false)).Pad(5), Mini(Symbol.Redo, "Rétablir", () => History(true)).Pad(5));
         edit.HorizontalAlignment = Right;
         var controls = Docked(Dock.Left, scale, edit).Pad(11, 0, 11);

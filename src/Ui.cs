@@ -178,6 +178,11 @@ static partial class Ui
             b.HorizontalContentAlignment = Left;
             items.Children.Add(b);
         }
+        if (above)
+        {
+            panel.Width = 180;
+            popup.HorizontalOffset = owner.ActualWidth - panel.Width - 7;
+        }
         panel.MaxHeight = 340;
         panel.Child = null;
         panel.Child = Scroll(items);

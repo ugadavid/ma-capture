@@ -143,13 +143,14 @@ sealed partial class Workshop
             if (primary) row.Children.Add(Label(" (Ctrl + S)", 10, color, Semi));
             if (symbol == Symbol.Export) row.Children.Add(Label("⌄", 17, color).Pad(8));
             var b = Btn(name, row, click, w, 40, primary ? "#f1eaff" : White, primary ? "#9c76f1" : "#d5dbeb", 11);
-            Available(b, draft != null && (demo || symbol is Symbol.Save or Symbol.Delete));
+            Available(b, draft != null);
             if (symbol == Symbol.Delete && draft != null) b.ToolTip = "Supprimer ou abandonner la capture";
             return b;
         }
-        void Simulate() => Notify("Démonstration · aucun fichier créé, aucune image copiée.");
         Button export = null!;
-        export = Command("Exporter", Symbol.Export, () => Menu(export, [("Exporter en PNG", Simulate), ("Exporter en JPEG", Simulate), ("Copier l’image", Simulate)], true), 122);
+        export = Command("Exporter", Symbol.Export, () => Menu(export,
+            [("Exporter en PNG", () => Share(OutputFormat.Png)), ("Exporter en JPEG", () => Share(OutputFormat.Jpeg)),
+             ("Copier l’image", () => Share(OutputFormat.Clipboard))], true), 122);
         Button remove = null!;
         deleteButton = remove = Command("Supprimer", Symbol.Delete, () =>
         {
@@ -272,7 +273,7 @@ sealed partial class Workshop
     {
         var b = Btn(name, Icon(symbol, 19, history ? "#6b5cb0" : "#364d71"), action, history ? 42 : 36, history ? 34 : 36, history ? "#f7f6fd" : "#f9f9fe", history ? null : "#e2e5f0", 10);
         b.ToolTip = name;
-        Available(b, draft != null && (demo || symbol != Symbol.Copy));
+        Available(b, draft != null);
         return b;
     }
 

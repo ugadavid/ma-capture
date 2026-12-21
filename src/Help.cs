@@ -114,6 +114,8 @@ sealed partial class Workshop
                     Paragraph("Ma Capture réunit les outils pour annoter et retrouver tes captures. Depuis le bandeau, ouvre Bibliothèque. Passe de Mosaïque à Liste, puis à Édition. Nouvelle capture ramène au bandeau depuis la bibliothèque.");
                     Paragraph("Sur l’écran principal, trace un rectangle dans un sens ou l’autre, clique sur une fenêtre dégagée ou prends tout l’écran en mode normal. La capture des pixels visibles s’ouvre directement dans Édition.");
                     Paragraph("Choisis un outil, la couleur et l’épaisseur, puis glisse sur l’image. Avec Sélection, clique sur un objet pour ajuster son style. Pour écrire sur la prise, choisis Texte et clique sur l’image. Le champ Commentaire appartient à la fiche documentaire.");
+                    Paragraph("En mode normal, ouvre Exporter puis choisis PNG (par défaut, sans perte) ou JPEG. Windows te propose un nom tiré du titre et confirme le remplacement. Ma Capture ne garde aucun lien avec le fichier.");
+                    Paragraph("Copier l’image, dans ce menu ou au-dessus de la prise, permet de coller dans un autre logiciel. Export et copie valident le texte en cours et incluent toutes les annotations, même hors écran, à la taille originale. La fiche reste à enregistrer séparément.");
                     Paragraph("Enregistre aussitôt ou complète la fiche plus tard. Un titre vide reprend la date et l’heure de la prise, visibles dans Infos. Seules les annotations apparaissent sur la miniature enregistrée. Le PNG reste intact.");
                     Paragraph("En mode normal, choisis ou crée une catégorie dans Documentation. Non classée la retire. Saisis les tags séparés par des virgules. Flèche bas propose les tags enregistrés. Pour retirer un tag, efface son nom. Les espaces aux extrémités des noms sont ignorés. La casse et les accents distinguent les noms.");
                     Paragraph("Dans Bibliothèque, clique sur le titre ou la miniature, ou double-clique sur la carte ou la ligne. Le menu (…) permet aussi d’ouvrir la fiche. La liste donne les dimensions en pixels et la taille du PNG original. Un aperçu absent sera recréé à la prochaine sauvegarde de modifications.");
@@ -124,7 +126,7 @@ sealed partial class Workshop
                     Paragraph("Supprimer dans Édition ou Actions (…) en Mosaïque ou en Liste demande confirmation avant de retirer définitivement une seule fiche et son image. Les tags et les catégories restent disponibles. Pour une prise jamais enregistrée, choisis Ne pas enregistrer pour l’abandonner.");
                     Paragraph("La fiche et les annotations validées sont protégés après une courte pause. À la reprise, Annuler garde le travail ouvert. Ne pas enregistrer abandonne le brouillon. Si le nettoyage échoue après validation, réessaie Enregistrer. Le contrôle général des bases reste à venir.");
                     Paragraph("Avec -Demo, ouvre une vignette ou un titre, essaie les outils et modifie la fiche. Enregistrer garde cet exemple en mémoire jusqu’à la fermeture. La relance réinitialise les dix exemples.");
-                    Paragraph("La démo ne capture jamais le bureau. Aucun export ni copie d’image dans cette alpha. Le diagnostic local est actif.");
+                    Paragraph("La démo ne capture jamais le bureau et simule les sorties d’image. Le diagnostic local est actif.");
                     break;
                 case 1:
                     Paragraph("Dans Édition ou Bibliothèque, Ctrl + N rappelle le bandeau sans lancer de prise. Alt + F4 demande la fermeture. Dans une confirmation, Tab change de bouton, Entrée valide le choix et Échap ou Alt + F4 annule.");
@@ -141,7 +143,7 @@ sealed partial class Workshop
                     break;
                 case 3:
                     Paragraph("Deux bases locales distinctes conservent le catalogue et les images. SQLite est dans le domaine public. Microsoft.Data.Sqlite est sous licence MIT et SQLitePCLRaw sous licence Apache 2.0.");
-                    Paragraph("Les composants Windows User32, DWM et GDI repèrent les fenêtres et lisent les pixels visibles. WPF écrit et décode le PNG local.");
+                    Paragraph("Les composants Windows User32, DWM et GDI repèrent les fenêtres et lisent les pixels visibles. WPF écrit et décode les PNG et JPEG. La copie d’image utilise le presse-papiers Windows. Les commandes de copie ci-dessous concernent uniquement le diagnostic.");
                     Paragraph($"Trucabule · interface et tracés SVG issus de la maquette Ma Capture. Segoe UI et Tahoma sont fournies par Windows sous licence Microsoft. C# et .NET {Environment.Version} avec WPF assurent les fenêtres et le dessin vectoriel. Code source .NET et WPF sous licence MIT, environnement Microsoft installé localement.");
                     var events = log.Read();
                     ButtonLine("Quelque chose n’a pas fonctionné", Report, true);

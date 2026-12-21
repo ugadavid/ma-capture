@@ -42,17 +42,22 @@ sealed record WorkingPng(byte[] Bytes, BitmapSource Image)
     {
         double scale = Math.Min(1, 320d / Math.Max(Image.PixelWidth, Image.PixelHeight));
         var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(Render(marks, scale)));
+        using var buffer = new MemoryStream();
+        encoder.Save(buffer);
+        return buffer.ToArray();
+    }
+
+    internal BitmapSource Render(Mark[] marks, double scale = 1)
+    {
         var visual = new DrawingVisual();
         int w = Math.Max(1, (int)Math.Round(Image.PixelWidth * scale));
         int h = Math.Max(1, (int)Math.Round(Image.PixelHeight * scale));
         using (var d = visual.RenderOpen())
             d.DrawImage(Annotations.Compose(Image, marks), new Rect(0, 0, w, h));
-        var thumbnail = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
-        thumbnail.Render(visual);
-        encoder.Frames.Add(BitmapFrame.Create(thumbnail));
-        using var buffer = new MemoryStream();
-        encoder.Save(buffer);
-        return buffer.ToArray();
+        var bitmap = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(visual);
+        return bitmap;
     }
 
     internal static WorkingPng Protect(string path, BitmapSource original)
