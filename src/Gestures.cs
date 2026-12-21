@@ -263,6 +263,8 @@ sealed partial class Workshop
             return next;
         }
         picture.Focusable = true;
+        // Le focus au clic ne doit pas recadrer le ScrollViewer en plein tracé.
+        picture.RequestBringIntoView += (_, e) => e.Handled = true;
         picture.MouseLeftButtonDown += (_, e) =>
         {
             picture.Focus();
