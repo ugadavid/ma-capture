@@ -16,7 +16,22 @@ sealed partial class Workshop
 
     readonly TextBlock shortcutWarning = Label("Ctrl+Alt+C inactif", 10, "#99450e", Semi);
     bool registered, parked;
+    WindowState previousState = WindowState.Normal;
     int? restoreEnded;
+
+    Button MinimizeButton(bool toolbar, int size) => IconButton(Symbol.Minimize, "Réduire", () =>
+    {
+        long start = Stopwatch.GetTimestamp();
+        var window = toolbar ? Bar : Main;
+        var before = draft;
+        var field = textInput ?? priorFocus;
+        if (!toolbar && field is UIElement { IsVisible: true }) field.Focus();
+        window.WindowState = WindowState.Minimized;
+        bool ok = ScreenCapture.IsIconic(new WindowInteropHelper(window).Handle) &&
+            ReferenceEquals(before, draft);
+        log.Check("réduction", toolbar ? "bandeau réduit" : editing ? "éditeur réduit" : "bibliothèque réduite",
+            ok ? "IsIconic, même fiche" : "état divergent", ok, "réduction demandée", start);
+    }, size);
     string shortcutStatus = "Ctrl + Alt + C est désactivé pour ce mode.";
 
     // Seul le point d’entrée normal réserve la combinaison, jamais le banc WPF.
@@ -63,14 +78,12 @@ sealed partial class Workshop
             {
                 parked = true;
                 // Windows garde la réduction native si on change l’état après Hide().
-                if (Main.WindowState == WindowState.Minimized) Main.WindowState = WindowState.Normal;
+                if (Main.WindowState == WindowState.Minimized) Main.WindowState = previousState;
                 Main.Hide();
             }
             if (Bar.WindowState == WindowState.Minimized) Bar.WindowState = WindowState.Normal;
-            Bar.Show();
-            Bar.Activate();
-            Bar.UpdateLayout();
-            bool ok = Bar.IsVisible && Bar.ActualWidth > 0 && !Main.IsVisible &&
+            ActivateBar();
+            bool ok = Bar.IsVisible && Bar.ActualWidth > 0 && !ScreenCapture.IsIconic(hwnd) && ScreenCapture.OnScreen(Bar) && !Main.IsVisible &&
                 GetForegroundWindow() == hwnd && ReferenceEquals(before, draft);
             log.Check("rappel du bandeau", "bandeau au premier plan, travail conservé",
                 ok ? "bandeau actif, même fiche" : "rappel non confirmé", ok, "affichage demandé", start);
@@ -80,10 +93,18 @@ sealed partial class Workshop
 
     void ReturnToMain()
     {
+        long start = Stopwatch.GetTimestamp();
+        var state = previousState;
+        var focus = FocusManager.GetFocusedElement(Main);
         parked = false;
         Bar.Hide();
         Main.Show();
         Main.Activate();
-        if (FocusManager.GetFocusedElement(Main) is { } focus) Keyboard.Focus(focus);
+        if (focus != null) Keyboard.Focus(focus);
+        bool ok = MainShown && !Bar.IsVisible && Main.WindowState == state &&
+            GetForegroundWindow() == new WindowInteropHelper(Main).Handle &&
+            (focus == null || focus.IsKeyboardFocused);
+        log.Check("retour du bandeau", "vue et focus restaurés", ok ? "vue active" : "état divergent",
+            ok, "réaffichage demandé", start);
     }
 }

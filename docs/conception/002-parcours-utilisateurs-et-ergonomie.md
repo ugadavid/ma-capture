@@ -31,7 +31,7 @@ L’application comporte **deux espaces principaux** :
 - **Éditeur / capture** : création, visualisation, annotation, documentation et enregistrement.
 - **Bibliothèque** : consultation des captures archivées, recherche, filtres, reclassement et ouverture dans l’éditeur.
 
-**[VALIDÉ]** À l'ouverture : **splash** de contrôle silencieux puis **bandeau flottant compact** en haut et au centre, logo commun, commandes Plein écran / Rectangle / Fenêtre / Bibliothèque / croix de fermeture sans texte. Après capture : **éditeur**. Le prototype [HTML](../graphisme/ma-capture-prototype.html) et le [guide graphique](../graphisme/guide-des-ecrans-ma-capture.md) documentent le rendu réel attendu.
+**[VALIDÉ]** À l'ouverture : **splash** de contrôle silencieux puis **bandeau flottant compact** en haut et au centre, logo commun, commandes Plein écran / Rectangle / Fenêtre / Bibliothèque / Réduire / croix de fermeture sans texte. Après capture : **éditeur**. Le prototype [HTML](../graphisme/ma-capture-prototype.html) et le [guide graphique](../graphisme/guide-des-ecrans-ma-capture.md) documentent le rendu réel attendu.
 
 La navigation doit rester évidente, sans multiplication de fenêtres. Le panneau documentaire reste intégré à l’éditeur. Les dialogues modaux sont réservés aux actions qui le justifient, principalement celles pouvant entraîner la perte d’un travail non enregistré.
 
@@ -73,9 +73,11 @@ La V0 propose :
 2. **Fenêtre** sélectionnée ;
 3. **Écran entier**.
 
-L’utilisateur choisit le mode depuis une commande de capture simple. La **gestion multimoniteur avancée** n’est pas une priorité de V0.
+Depuis le même bandeau, le rectangle reste borné à l’écran où débute le tracé, dans les deux sens, bords inclus. Fenêtre montre au survol la portion visible sur l’écran cliqué. Plein écran est immédiat avec un seul écran. Sinon le survol désigne l’écran à prendre en entier au clic. Échap ou clic droit rend le bandeau sans prise. Une cible perdue impose de réessayer.
 
-**[VALIDÉ]** La **zone rectangulaire est présélectionnée au lancement**. Le raccourci global **`Ctrl + Alt + C`** affiche le bandeau sans capturer immédiatement et sans remplacer `Win + Maj + S` ; la configuration du raccourci est reportée en V2. **[À PRÉCISER]** Survol exact des fenêtres. Aucun mécanisme de capture en rafale n’est demandé.
+Réduire (−), à gauche de Fermer (×), conserve l’état du bandeau, de l’éditeur ou de la bibliothèque. La barre des tâches restaure la vue. Même réduit, le logiciel déjà ouvert peut être rappelé par son raccourci réservé. Échap sur le bandeau rappelé retrouve la vue et le focus. Ctrl + N prépare une nouvelle prise en protégeant les modifications, comme à la fermeture.
+
+**[VALIDÉ]** La **zone rectangulaire est présélectionnée au lancement**. Le raccourci global **`Ctrl + Alt + C`** affiche le bandeau sans capturer immédiatement et sans remplacer `Win + Maj + S` ; la configuration du raccourci est reportée en V2. Aucun mécanisme de capture en rafale n’est demandé.
 
 ### 3.2 Arrivée dans l’éditeur [VALIDÉ]
 

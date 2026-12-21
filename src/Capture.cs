@@ -22,7 +22,7 @@ sealed partial class Workshop
         if (Resume(start)) return;
         string action = "capture " + Modes[mode];
         Bar.Hide();
-        string stage = "bandeau masqué";
+        string stage = "sélection demandée";
         try
         {
             var area = ScreenCapture.Select(mode);
@@ -35,16 +35,17 @@ sealed partial class Workshop
                 if (!ok) CaptureError("L’annulation n’a pas pu être vérifiée.");
                 return;
             }
-            stage = "zone sélectionnée";
+            stage = "sélection terminée, validation de cible";
             var date = DateTime.Now;
-            var pixels = ScreenCapture.Read(area.Value);
-            stage = "pixels acquis";
+            var pixels = ScreenCapture.Read(area.Value, () => stage = "cible validée, lecture des pixels");
+            stage = "pixels lus, protection du PNG";
             Protect(pixels, date, mode, start);
         }
         catch (Exception ex)
         {
-            log.Check(action, "zone valide et PNG protégé", "prise impossible", false, stage, start, cause: ex);
-            CaptureError("Zone vide, fenêtre indisponible ou lecture impossible. Vérifie la cible et recommence.");
+            string reason = ex is ScreenCapture.CaptureFailure ? ex.Message : "Échec de la prise.";
+            log.Check(action, "zone valide et PNG protégé", reason, false, stage, start, cause: ex);
+            CaptureError(reason + " Vérifie la cible et recommence.");
         }
     }
 
@@ -82,7 +83,7 @@ sealed partial class Workshop
         bool shown = MainShown && !Bar.IsVisible && picture.IsVisible && ImageShown() &&
             titleField.IsVisible && titleField.Text == draft!.Title && dirty && work.Intact(png);
         log.Check("capture " + name, "original protégé dans l’éditeur", shown ? "PNG relu, image affichée" : "écart",
-            shown, "PNG décodé", start);
+            shown, fresh ? "sélection et cible validées, pixels lus, PNG protégé et décodé" : "PNG décodé", start);
         if (!shown) Notify("Impossible de vérifier l’image dans l’éditeur. Contrôle le PNG provisoire.");
     }
 

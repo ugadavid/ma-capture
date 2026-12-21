@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.Windows.Forms;
 public sealed class Temoin : NativeWindow {
     [DllImport("user32")] public static extern nint GetForegroundWindow();
-    [DllImport("user32")] public static extern bool ShowWindow(nint hwnd,int command);
+    [DllImport("user32")] public static extern bool IsZoomed(nint hwnd);
     [DllImport("user32")] public static extern bool IsIconic(nint hwnd);
     [DllImport("user32")] static extern bool RegisterHotKey(nint window,int id,uint mods,uint key);
     [DllImport("user32")] static extern bool UnregisterHotKey(nint window,int id);
@@ -51,6 +51,43 @@ function Test-Recall {
     Assert-Test ((Find-Control Rectangle) -and [Temoin]::GetForegroundWindow() -eq $barHandle) 'même bandeau au premier plan'
     Assert-Test ((Get-Fingerprint) -eq $before) 'aucune écriture des bases ou du travail'
     Confirm-Log 'rappel du bandeau' success
+}
+function Test-Minimize([int]$key=0,[switch]$Recall) {
+    $hwnd = [Temoin]::GetForegroundWindow()
+    $max = [Temoin]::IsZoomed($hwnd)
+    $state = Get-Fingerprint
+    if ($key) {
+        $previous = if ($hwnd -eq $barHandle) { 'Bibliothèque' } else { 'Aide' }
+        (Find-Control $previous).SetFocus()
+        Send-TestKey 9
+        Assert-Test ([AutomationElement]::FocusedElement.Current.Name -eq 'Réduire') 'Tab vers Réduire'
+        Send-TestKey $key
+    } else { Press-Control Réduire }
+    Wait-Paint 450
+    Assert-Test ([Temoin]::IsIconic($hwnd)) "IsIconic après réduction touche $key (0 = clic)"
+    Confirm-Log réduction success
+    Test-WindowCount 1
+    if ($Recall) {
+        Test-Recall
+        if ($hwnd -ne $barHandle) {
+            Send-TestKey 27
+            Confirm-Log 'retour du bandeau' success
+        }
+    } else {
+        $tray = [AutomationElement]::RootElement.FindFirst([TreeScope]::Children,
+            [PropertyCondition]::new([AutomationElement]::ClassNameProperty,'Shell_TrayWnd'))
+        $buttons = @($tray.FindAll([TreeScope]::Descendants,[Condition]::TrueCondition) |
+            Where-Object { $_.Current.Name -match 'Ma ?Capture' -and $_.Current.ControlType -eq [ControlType]::Button })
+        Assert-Test ($buttons.Count -eq 1) "barre des tâches, boutons Ma Capture $($buttons.Count)"
+        $b = $buttons[0].Current.BoundingRectangle
+        Write-Host "Bouton Windows $b"
+        Invoke-Click ($b.X+$b.Width/2) ($b.Y+$b.Height/2)
+        Wait-Paint 400
+    }
+    Assert-Test (![Temoin]::IsIconic($hwnd)) 'fenêtre restaurée'
+    Assert-Test ([Temoin]::GetForegroundWindow() -eq $hwnd) 'retour au premier plan'
+    Assert-Test ([Temoin]::IsZoomed($hwnd) -eq $max) "agrandi $max"
+    Assert-Test ((Get-Fingerprint) -eq $state) 'restauration sans écriture'
 }
 function Set-TestValue($name,$value) {
     Press-Control $name
@@ -107,7 +144,9 @@ try {
     Test-Help 'est actif' 'aide-active'
     Test-Recall
     Save-Proof bandeau
-    $other = & .\MaCapture.ps1 -Profil $profileName
+    Test-Minimize
+    Test-Minimize 13 -Recall
+    $other = Start-Subject
     Assert-Test ($other.WaitForExit(3000)) "seconde invocation $($other.Id) terminée"
     Test-WindowCount 1
     Assert-Test (!(Test-Path $png) -and !(Test-Path $json)) 'aucune prise'
@@ -118,8 +157,13 @@ try {
     Send-TestKey 27
     Confirm-Log 'capture Rectangle' cancelled
     Press-Control Bibliothèque
+    Test-Minimize
+    Test-Minimize 32 -Recall
     Press-Control Liste
     Set-TestValue Recherche 'Temoin Iris'
+    Test-Minimize
+    Test-Minimize 13 -Recall
+    Test-Value Recherche 'Temoin Iris'
     Test-Recall
     Send-TestKey 27
     Test-Value Recherche 'Temoin Iris'
@@ -137,7 +181,7 @@ try {
     Test-Value Recherche 'Temoin Iris'
     Set-TestValue Recherche ''
     $library = [Temoin]::GetForegroundWindow()
-    [void][Temoin]::ShowWindow($library,6)
+    Press-Control Réduire
     Wait-Paint 450
     Assert-Test ([Temoin]::IsIconic($library)) 'bibliothèque réduite'
     Test-Recall
@@ -149,10 +193,34 @@ try {
     Write-Host "Original SHA-256 $hash"
     Set-TestValue Titre 'Temoin Iris'
     Set-TestValue Commentaire 'Note Iris'
+    Press-Control 'Taille réelle (100 %)'
+    Press-Control Flèche
+    $editor = (Get-AppWindow).Current.BoundingRectangle
+    Invoke-Click ($editor.X+355) ($editor.Y+400) 160 60
+    Wait-Paint 500
+    Test-Minimize
+    Test-Minimize 32 -Recall
+    Assert-Test ((Find-Control '100 %') -and (Find-Control 'Annuler').Current.IsEnabled) 'zoom et historique conservés'
+    Send-TestKey 90 -Ctrl
+    Confirm-Log annuler success
+    Send-TestKey 89 -Ctrl
+    Confirm-Log rétablir success
+    Wait-Paint 600
+    Press-Control Commentaire
+    Press-Control Aide
+    Assert-Test (Find-Control Présentation) 'bouton aide'
+    Send-TestKey 27
     Send-TestKey 112
     foreach ($code in 49..52) { Send-TestKey $code }
     Send-TestKey 27
     Assert-Test ([AutomationElement]::FocusedElement.Current.Name -eq 'Commentaire') 'retour de F1 au commentaire'
+    [Pointer]::keybd_event(18,0,0,0)
+    Send-TestKey 115
+    [Pointer]::keybd_event(18,0,2,0)
+    Wait-Paint 400
+    Assert-Test (Find-Control 'Ne pas enregistrer') 'Alt + F4 protégé'
+    Send-TestKey 27
+    Confirm-Log 'annulation navigation' cancelled
     $workBefore = Get-Fingerprint
     Test-Recall
     Press-Control Rectangle
@@ -197,10 +265,18 @@ $barHandle = [Temoin]::GetForegroundWindow()
 Press-Control Bibliothèque
 Press-Control 'Ouvrir Temoin Iris'
 Test-Value Commentaire 'Note Iris'
+$r = (Get-AppWindow).Current.BoundingRectangle
+Move-Pointer ($r.Left+660) ($r.Top+34)
+1..2 | ForEach-Object { [Pointer]::mouse_event(2); [Pointer]::mouse_event(4); Wait-Paint 75 }
+Wait-Paint 550
+Assert-Test ([Temoin]::IsZoomed([Temoin]::GetForegroundWindow())) 'double-clic agrandit'
 Press-Control Texte
 $r = (Get-AppWindow).Current.BoundingRectangle
-Invoke-Click ($r.Left+385) ($r.Top+420)
+Invoke-Click ($r.Left+$r.Width/2-110) ($r.Top+$r.Height/2)
 Set-TestValue "Texte sur l’image" 'Texte Iris'
+Test-Minimize
+Test-Value "Texte sur l’image" 'Texte Iris'
+Test-Minimize 32 -Recall
 Test-Recall
 Send-TestKey 27
 Test-Value "Texte sur l’image" 'Texte Iris'
@@ -209,6 +285,9 @@ Test-Recall
 Press-Control Bibliothèque
 Press-Control Annuler
 Test-Value "Texte sur l’image" 'Texte Iris'
+Send-TestKey 83 -Ctrl
+Confirm-Log enregistrement success
+Set-TestValue Commentaire 'Modification à abandonner'
 Test-Recall
 Press-Control Fermer
 Press-Control 'Ne pas enregistrer'

@@ -2,12 +2,13 @@
 using namespace System.Windows.Automation
 using namespace System.Drawing
 using namespace System.Windows.Forms
-param([switch]$Demo, [switch]$Stockage, [switch]$Annotations, [switch]$Relance, [switch]$Edition, [switch]$Fiche, [switch]$Navigation, [switch]$Bibliotheque, [switch]$Classement, [switch]$Export, [switch]$Reprise, [switch]$Zip, [switch]$Raccourci)
+param([switch]$Demo, [switch]$Stockage, [switch]$Annotations, [switch]$Relance, [switch]$Edition, [switch]$Fiche, [switch]$Navigation, [switch]$Bibliotheque, [switch]$Classement, [switch]$Export, [switch]$Reprise, [switch]$Zip, [switch]$Raccourci, [switch]$Installe)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms,System.Drawing,UIAutomationClient,UIAutomationTypes
 Add-Type @'
 using System.Runtime.InteropServices;
 public static class Pointer {
+    [DllImport("user32")] public static extern bool SetForegroundWindow(nint hwnd);
     [DllImport("user32")] public static extern void mouse_event(int flags,int x=0,int y=0,int data=0,int extra=0);
     [DllImport("user32")] public static extern bool SetCursorPos(int x,int y);
     [DllImport("user32")] public static extern void keybd_event(byte key,byte scan,int flags,int extra);
@@ -21,16 +22,24 @@ if ($Navigation -and ($Demo -or $Fiche -or $Edition -or $Stockage -or $Annotatio
 if (($Fiche -and ($Edition -or $Stockage -or $Annotations)) -or ($Stockage -and $Annotations) -or ($Edition -and ($Stockage -or $Annotations))) { throw 'Choisir une seule recette' }
 if ($Reprise -and ($Demo -or $Stockage -or $Annotations -or $Edition -or $Fiche -or $Navigation -or $Bibliotheque -or $Classement -or $Export)) { throw 'Choisir une seule recette' }
 if ($Zip -and ($PSBoundParameters.Keys | Where-Object { $_ -notin 'Relance','Zip' })) { throw 'Choisir une seule recette' }
-if ($Raccourci -and $PSBoundParameters.Count -ne 1) { throw 'Choisir une seule recette' }
-$mission = if ($Raccourci) { 'mc013' } elseif ($Zip) { 'mc012' } elseif ($Reprise) { 'mc011' } elseif ($Export) { 'mc010' } elseif ($Classement) { 'mc009' } elseif ($Bibliotheque) { 'mc008' } elseif ($Navigation) { 'mc007' } elseif ($Fiche) { 'mc006' } elseif ($Edition) { 'mc005' } elseif ($Annotations) { 'mc004' } else { 'mc003' }
+if ($Raccourci -and ($PSBoundParameters.Keys | Where-Object { $_ -notin 'Raccourci','Installe' })) { throw 'Choisir une seule recette' }
+$mission = if ($Raccourci) { 'mc015-r' } elseif ($Zip) { 'mc012' } elseif ($Reprise) { 'mc011' } elseif ($Export) { 'mc010' } elseif ($Classement) { 'mc009' } elseif ($Bibliotheque) { 'mc008' } elseif ($Navigation) { 'mc007' } elseif ($Fiche) { 'mc006' } elseif ($Edition) { 'mc005' } elseif ($Annotations) { 'mc004' } elseif ($Stockage -or $Demo) { 'mc003' } else { 'mc015' }
 $profileName = "codex-$mission"
+if ($mission -like 'mc015*') { $profileName += "-$PID" }
+function Start-Subject {
+    if (!$Installe) { return & .\MaCapture.ps1 -Profil $profileName -Demo:$Demo }
+    $options = @("--profile=$profileName")
+    if ($Demo) { $options += '--demo' }
+    Start-Process "$env:LOCALAPPDATA\Programs\MaCapture\MaCapture.exe" -ArgumentList $options -PassThru
+}
+Write-Host "Profil $profileName"
 $dir = Join-Path $env:LOCALAPPDATA "McSkys\MaCapture\profil-$profileName\travail"
 $png = Join-Path $dir 'capture-en-cours.png'
 $json = [IO.Path]::ChangeExtension($png,'json')
 $mode = if ($Demo) { 'demo' } else { 'normal' }
 $logs = Join-Path $env:LOCALAPPDATA "McSkys\Logs\MaCapture\profil-$profileName\$mode"
 $out = (New-Item -ItemType Directory -Force tests/obj/$mission).FullName
-$screen = [Screen]::PrimaryScreen.Bounds
+$screen = if ($Raccourci) { [Screen]::PrimaryScreen.WorkingArea } else { [Screen]::PrimaryScreen.Bounds }
 if ((Get-Process MaCapture -ErrorAction SilentlyContinue) -or (Test-Path $png) -or (Test-Path $json)) { throw 'Instance ou travail déjà présent' }
 function Wait-Paint([int]$ms=220) {
     $clock = [Diagnostics.Stopwatch]::StartNew()
@@ -49,14 +58,20 @@ function Find-Control($name) {
     if ($win) { $win.FindFirst([TreeScope]::Descendants,[PropertyCondition]::new([AutomationElement]::NameProperty,$name)) }
 }
 function Start-TestApp {
-    $script:process = & .\MaCapture.ps1 -Profil $profileName -Demo:$Demo
+    Invoke-Click 855 310
+    $script:process = Start-Subject
     for ($i=0; $i -lt 50 -and !$process.HasExited; $i++) {
         Wait-Paint 180
         if ((Find-Control 'Rectangle') -or (Find-Control 'Capture retrouvée') -or (Find-Control 'Retour au bandeau')) { break }
     }
     Wait-Paint
     Assert-Test (!$process.HasExited -and (Get-AppWindow)) "processus $($process.Id)"
+    if ($Installe) { Assert-Test ($process.Path -eq "$env:LOCALAPPDATA\Programs\MaCapture\MaCapture.exe") 'exécutable installé' }
+    [void][Pointer]::SetForegroundWindow((Get-AppWindow).Current.NativeWindowHandle)
+    Wait-Paint 450
+    Assert-Test ([AutomationElement]::FocusedElement.Current.ProcessId -eq $process.Id) 'focus avant F1'
     Send-TestKey 112
+    Wait-Paint 400
     Send-TestKey 51
     $version = (Get-Item $process.Path).VersionInfo.ProductVersion
     $revision = git rev-list -1 HEAD -- src global.json MaCapture.ps1
@@ -128,6 +143,7 @@ function New-Witness($x,$y,$w,$h,$color,$name) {
     $g.FillRectangle([Brushes]::Gold,($w-60),0,60,60)
     $g.FillRectangle([Brushes]::Turquoise,0,($h-60),60,60)
     $g.FillRectangle([Brushes]::Orchid,($w-60),($h-60),60,60)
+    if ($mission -like 'mc015*') { $g.FillRectangle([Brushes]::SkyBlue,($w/2-9),($h/2-9),18,18) }
     $font = [Font]::new('Segoe UI',26,[FontStyle]::Bold)
     $g.DrawString($name,$font,[Brushes]::White,75,78)
     $font.Dispose()
@@ -180,6 +196,46 @@ function Confirm-Image($mode,$area,$name) {
         Write-Host "OK quatre repères de l’éditeur"
     } finally { $editor.Dispose() }
 }
+function Test-Incident {
+    Send-TestKey 112
+    Send-TestKey 52
+    Press-Control "Quelque chose n’a pas fonctionné"
+    $preview = (Find-Control 'Contenu exact').GetCurrentPattern([ValuePattern]::Pattern)
+    $snapshot = $preview.Current.Value
+    $until = [DateTimeOffset]::Parse(($snapshot -split 'Traces avant ')[1].Split("\n")[0].Trim())
+    $events = @($snapshot -split "\n" | Where-Object { $_.StartsWith('{') } | ConvertFrom-Json)
+    $times = @($events | Where-Object { $_.utc -gt $until.UtcDateTime -or $_.utc -lt $until.AddMinutes(-2).UtcDateTime })
+    Assert-Test (!$times.Count -and ($events.observed -contains 'La fenêtre a disparu, a bougé ou est masquée.') -and
+        $snapshot -notmatch 'Zone A|Cadre B|Surface C|Users\\') 'incident expurgé dans les deux minutes'
+    $box = Find-Control 'Inclure les deux minutes précédant le clic'
+    $box.GetCurrentPattern([TogglePattern]::Pattern).Toggle()
+    Wait-Paint
+    $clean = $preview.Current.Value
+    Assert-Test ($clean -notmatch 'Traces avant|session') 'retrait des traces'
+    $old = [Clipboard]::GetDataObject()
+    try {
+        Press-Control 'Copier le signalement'
+        Confirm-Log 'copie technique' success
+        Assert-Test ([Clipboard]::GetText() -eq $clean) 'copie volontaire conforme'
+    } finally {
+        if ($old) { [Clipboard]::SetDataObject($old,$true) } else { [Clipboard]::Clear() }
+    }
+    Press-Control Annuler
+    Confirm-Log 'annulation signalement' cancelled
+    Send-TestKey 27
+}
+function Save-Reopen($title) {
+    $field = (Get-AppWindow).FindAll([TreeScope]::Descendants,[PropertyCondition]::new([AutomationElement]::NameProperty,'Titre')) |
+        Where-Object { $_.Current.ControlType -eq [ControlType]::Edit } | Select-Object -First 1
+    $field.GetCurrentPattern([ValuePattern]::Pattern).SetValue($title)
+    $hash = (Get-FileHash $png).Hash
+    Send-TestKey 83 -Ctrl
+    Confirm-Log enregistrement success
+    Press-Control Bibliothèque
+    Press-Control "Ouvrir $title"
+    Assert-Test (Find-Control 'Capture enregistrée') "réouverture $title $hash"
+    Send-TestKey 78 -Ctrl
+}
 function Exit-Editor {
     Press-Control 'Bibliothèque'
     Press-Control 'Ne pas enregistrer'
@@ -202,6 +258,19 @@ try {
     $g = [Graphics]::FromImage($pattern)
     foreach ($form in @($left,$right)) { $g.DrawImageUnscaled($form.BackgroundImage,$form.Location) }
     $g.Dispose()
+    foreach ($win in $windows) { $win.TopMost=$true; $win.BringToFront(); $win.Refresh(); Wait-Paint 100 }
+    foreach ($win in $windows) { $win.TopMost=$false; $win.Activate(); Wait-Paint 100 }
+    Wait-Paint 400
+    Write-Host "Écrans $([Screen]::AllScreens.Count) $screen"
+    # Masquer uniquement la bande système sous une mire sans modifier le shell.
+    $bottom = [Screen]::PrimaryScreen.WorkingArea.Bottom
+    if (!$Raccourci -and $bottom -lt $screen.Height) {
+        $strip = New-Witness 0 $bottom $screen.Width ($screen.Height-$bottom) '#1c3455' ''
+        $windows += $strip
+        $strip.BackgroundImage = $pattern.Clone($strip.Bounds,[Imaging.PixelFormat]::Format24bppRgb)
+        $strip.TopMost = $true
+        Wait-Paint 400
+    }
     $visible = Read-Region $screen
     Assert-Test (Compare-Bitmap $visible $pattern) 'bureau entièrement fictif'
     $visible.Dispose()
@@ -291,6 +360,17 @@ try {
         Assert-Test (!(Test-Path $png) -and (Find-Control 'Rectangle')) 'Échap sans PNG'
         Confirm-Log 'capture Rectangle' cancelled
         Save-Proof 'annulation'
+        $script:passed = 0
+        $left.Add_MouseDown({ $script:passed++ })
+        $left.Add_MouseUp({ $script:passed++ })
+        Press-Control 'Rectangle'
+        Move-Pointer 280 250
+        [Pointer]::mouse_event(8)
+        Wait-Paint
+        [Pointer]::mouse_event(16)
+        Wait-Paint
+        Assert-Test ($script:passed -eq 0 -and !(Test-Path $png) -and (Find-Control 'Rectangle')) 'clic droit sans transmission'
+        Confirm-Log 'capture Rectangle' cancelled
         Press-Control 'Rectangle'
         Invoke-Click 280 250
         Confirm-Log 'capture Rectangle' error
@@ -327,14 +407,14 @@ try {
         Press-Control 'Rectangle'
         Invoke-Click 650 522 -540 -330
         Confirm-Image 'Rectangle' $left.Bounds 'inverse'
-        Exit-Editor
+        Save-Reopen 'Zone A'
         Press-Control 'Fenêtre'
         Invoke-Click 850 310
         Confirm-Image 'Fenêtre' $right.Bounds 'fenetre'
-        Exit-Editor
+        Save-Reopen 'Cadre B'
         Press-Control 'Plein écran'
         Confirm-Image 'Plein écran' $screen 'ecran'
-        Exit-Editor
+        Save-Reopen 'Surface C'
         Press-Control 'Fenêtre'
         Move-Pointer 850 310
         [Pointer]::mouse_event(2)
@@ -346,6 +426,7 @@ try {
         Assert-Test ((Find-Control 'Retour au bandeau') -and !(Test-Path $png)) 'fenêtre disparue sans création'
         Confirm-Log 'capture Fenêtre' error
         Press-Control 'Retour au bandeau'
+        Test-Incident
         Press-Control 'Rectangle'
         $block = New-Item -ItemType Directory -Path $png
         try {

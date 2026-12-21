@@ -32,7 +32,8 @@ sealed partial class Workshop
         if (demo) records = Samples.Seed();
         string title = demo ? "Ma Capture · Démonstration" : "Ma Capture";
         var area = SystemParameters.WorkArea;
-        Bar = Program.Floating(Toolbar(), 490, 64, 30, title);
+        Bar = Program.Floating(Toolbar(), 522, 64, 30, title);
+        Bar.ResizeMode = ResizeMode.CanMinimize;
         Bar.WindowStartupLocation = WindowStartupLocation.Manual;
         Bar.Left = area.Left + (area.Width - Bar.Width) / 2;
         Bar.Top = area.Top - 20;
@@ -77,6 +78,10 @@ sealed partial class Workshop
                 else window.Dispatcher.BeginInvoke(Quit);
             };
         }
+        Main.StateChanged += (_, _) =>
+        {
+            if (Main.WindowState != WindowState.Minimized) previousState = Main.WindowState;
+        };
         Main.PreviewMouseDown += (_, e) =>
         {
             // Le deuxième clic sur une confirmation ou une fiche peut tomber sur la vue qui la remplace.
@@ -133,17 +138,29 @@ sealed partial class Workshop
         Leave(() => { exiting = true; Application.Current.Shutdown(); });
     }
 
+    void ActivateBar()
+    {
+        Bar.Show();
+        // L’écran qui accueillait le bandeau a pu disparaître pendant la prise.
+        if (!ScreenCapture.OnScreen(Bar))
+        {
+            var area = SystemParameters.WorkArea;
+            Bar.Left = area.Left + (area.Width - Bar.Width) / 2;
+            Bar.Top = area.Top - 20;
+        }
+        Bar.Activate();
+        Bar.UpdateLayout();
+    }
+
     internal void ShowBar(long start)
     {
         Load(null);
         original = null;
         source = "";
         editing = false;
-        Bar.Show();
+        ActivateBar();
         Main.Hide();
-        Bar.Activate();
-        Bar.UpdateLayout();
-        bool shown = Bar.IsVisible && !Main.IsVisible && Bar.ActualWidth > 0;
+        bool shown = Bar.IsVisible && !Main.IsVisible && Bar.ActualWidth > 0 && ScreenCapture.OnScreen(Bar);
         log.Check("bandeau", "bandeau seul", shown ? "visible" : "affichage incomplet", shown, "fenêtre créée", start);
     }
 
@@ -194,10 +211,11 @@ sealed partial class Workshop
                 }, widths[i], 50, White, active ? "#7ab2f5" : "#d9e1ec", 11);
             button.Background = active ? Fade("#e9f4ff", "#d6e9ff") : Fade(White, "#f5f8fc");
             button.ToolTip = i == 3 ? "Ouvrir la bibliothèque" : demo ? "Ouvrir une capture fictive" :
-                i switch { 0 => "Capturer l’écran principal", 1 => "Tracer une zone à capturer", _ => "Choisir une fenêtre" };
+                i switch { 0 => "Capturer tout l’écran (au choix si plusieurs)", 1 => "Tracer sur l’écran voulu, jusqu’à ses bords", _ => "Capturer la fenêtre sur l’écran cliqué" };
             row.Children.Add(button.Pad(i is 1 or 2 ? 5 : 0));
         }
         Divider();
+        row.Children.Add(MinimizeButton(true, 32));
         row.Children.Add(IconButton(Symbol.Close, "Fermer", Quit, 32));
         row.HorizontalAlignment = HorizontalAlignment.Center;
         var card = Box(row, White, 17, "#d5dfec");
@@ -295,6 +313,7 @@ sealed partial class Workshop
         var tabs = Section(Row(Tab("Édition", true, editing ? Symbol.Pencil : Symbol.Edit),
             Tab("Bibliothèque", false, editing ? Symbol.Gallery : Symbol.Photos).Pad(4)).Pad(10), narrow ? 189 : 221);
         var tools = Row(IconButton(editing ? Symbol.Help : Symbol.Question, "Aide", () => Help(Main)),
+            MinimizeButton(false, 34).Pad(7),
             IconButton(editing ? Symbol.Exit : Symbol.Cross, "Fermer", Quit).Pad(7)).Pad(0, 0, 14);
         if (!demo)
             tools.Children.Insert(0, ChoiceButton("ZIP", Label("ZIP", 12, Violet, Bold),

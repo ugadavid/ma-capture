@@ -9,7 +9,8 @@
     <Product>Ma Capture</Product>
     <Company>Trucabule</Company>
     <ApplicationIcon>../installer/Iris/Windows/MaCapture.ico</ApplicationIcon>
-    <Version>0.1.14.1</Version>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>0.1.15.0</Version>
     <FileVersion>$(Version)</FileVersion>
     <AssemblyVersion>$(Version)</AssemblyVersion>
     <InformationalVersion>alpha-$(Version)</InformationalVersion>

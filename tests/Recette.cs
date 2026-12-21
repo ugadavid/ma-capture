@@ -65,7 +65,7 @@ static partial class Recette
             _ => "bibliotheque-liste"
         }) + ".png");
         var png = new BitmapImage(new Uri(Path.GetFullPath(reference)));
-        var crop = new CroppedBitmap(png, new Int32Rect(name switch { "G01" => 718, "G02" => 715, _ => 361 }, name switch { "G01" => 143, "G02" => 75, _ => 65 }, w, h));
+        var crop = new CroppedBitmap(png, new Int32Rect(name switch { "G01" => 718, "G02" => 699, _ => 361 }, name switch { "G01" => 143, "G02" => 75, _ => 65 }, w, h));
         var pair = new DrawingVisual();
         using (var dc = pair.RenderOpen())
         {
@@ -132,6 +132,54 @@ static partial class Recette
         Check(field.IsKeyboardFocused && field.CaretIndex == 3 && field.Text == "Mon Bureau — Commandes", "retour F1");
     }
 
+    static void TestDisplays()
+    {
+        ScreenCapture.Display left = new(1, new(-1920, -180, 1920, 1080), 1.25);
+        ScreenCapture.Display center = new(2, new(0, 0, 1920, 1080), 1);
+        ScreenCapture.Display right = new(3, new(1920, -840, 1080, 1920), 1.5);
+        ScreenCapture.Display[] screens = [left, center, right];
+        Check(ScreenCapture.At(screens, new(-1, 0)) == left && ScreenCapture.At(screens, new(0, 0)) == center &&
+            ScreenCapture.At(screens, new(1920, -840)) == right && ScreenCapture.At(screens, new(1919, -1)) == null &&
+            ScreenCapture.At(screens, new(-1, 900)) == null, "raccords, portrait et vides");
+
+        // Mires indépendantes de la recherche d'écran. Même taille, autre couleur.
+        static int ReadMark(Int32Rect area) => area.X switch { < 0 => 0x08786d, < 1920 => 0x60429e, _ => 0xc36628 };
+        foreach (var (screen, color, width) in new[] { (left, 0x08786d, 240), (center, 0x60429e, 300), (right, 0xc36628, 200) })
+        {
+            var r = screen.Area;
+            ScreenCapture.Pixel a = new(r.X, r.Y), b = new(r.X + r.Width - 1, r.Y + r.Height - 1);
+            Check(ScreenCapture.At(screens, b) == screen && screen.Region(a, b) == r && screen.Region(b, a) == r &&
+                screen.Region(a, a).IsEmpty, $"bords et deux sens {screen.Scale:P0}");
+            var rect = screen.Region(new(r.X + 150, r.Y + 150), new(r.X + 450, r.Y + 450));
+            Check(screen.Frame(rect) == new Rect(width / 2, width / 2, width, width), "cadre WPF local");
+            ScreenCapture.Pixel p = new(r.X + 150, r.Y + 150);
+            Int32Rect bounds = new(r.X + 90, r.Y + 40, 350, 240);
+            for (int mode = 0; mode < 3; mode++)
+            {
+                var active = ScreenCapture.At(screens, p).Value;
+                var zone = active.Zone(mode, p, new(p.X + 300, p.Y + 300), bounds);
+                var read = new ScreenCapture.Selection(screens, p, zone, mode == 2 ? 42 : 0);
+                var actual = read.Validate(screens, 42, bounds);
+                var expected = mode == 0 ? r : mode == 1 ? new Int32Rect(p.X, p.Y, 300, 300) : bounds;
+                Check(actual == expected && ReadMark(actual) == color, $"lecture synthétique {actual} mire {color:X}");
+            }
+        }
+        Check(left.Region(new(-80, -70), new(95, 60)) == new Int32Rect(-80, -70, 80, 130) &&
+            center.Region(new(192, 230), new(-70, -35)) == new Int32Rect(0, 0, 192, 230), "débordement borné");
+        Int32Rect spanning = new(-300, -10, 800, 360);
+        Check(left.Clip(spanning) == new Int32Rect(-300, -10, 300, 360) &&
+            center.Clip(spanning) == new Int32Rect(0, 0, 500, 350), "fenêtre à cheval");
+        var pick = new ScreenCapture.Selection(screens, new(-50, 25), left.Clip(spanning), 42);
+        foreach (var invalid in new Action[] {
+            () => pick.Validate(screens, 0, default), () => pick.Validate(screens, 43, spanning),
+            () => pick.Validate([center, right], 42, spanning), () => pick.Validate(screens, 42, center.Area) })
+        {
+            try { invalid(); throw new Exception("lecture indue"); }
+            catch (ScreenCapture.CaptureFailure) { Check(true, "cible refusée avant lecture"); }
+        }
+        Check(pick.Validate(screens, 42, spanning) == new Int32Rect(-300, -10, 300, 360), "prise suivante");
+    }
+
     [STAThread]
     static void Main(string[] args)
     {
@@ -146,15 +194,7 @@ static partial class Recette
             return;
         }
         Directory.CreateDirectory(Output);
-        foreach (double scale in new[] { 1.0, 1.5 })
-        {
-            var zone = ScreenCapture.Region(new(420, 345), new(30, 45), 1920, 1080);
-            Check(zone == new Int32Rect(30, 45, 390, 300) &&
-                ScreenCapture.Frame(zone, scale) == new Rect(30 / scale, 45 / scale, 390 / scale, 300 / scale),
-                $"cadre physique vers WPF {scale:P0} synthétique");
-        }
-        Check(ScreenCapture.Region(new(0, 0), new(1919, 1079), 1920, 1080) == new Int32Rect(0, 0, 1920, 1080) &&
-            ScreenCapture.Region(new(3, 5), new(3, 5), 1920, 1080).IsEmpty, "bords et zone vide");
+        TestDisplays();
         var pixel = BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgr24, null, new byte[] { 10, 20, 30 }, 3);
         var path = Path.Combine(Output, Path.GetRandomFileName());
         var png = WorkingPng.Protect(path, pixel);
@@ -184,6 +224,10 @@ static partial class Recette
         Layout();
         Check(window.IsVisible && !workshop.Bar.IsVisible, "navigation");
         Proof("G04");
+        window.Width = 680;
+        Proof("mosaique-680");
+        window.Width = 1198;
+        Layout();
         string[] Titles() => All<Button>().Select(Name).Where(n => n.StartsWith("Ouvrir ")).Distinct().ToArray();
         int Stars() => All<Button>().Count(x => Name(x) == "Retirer des favoris");
         Check(Titles().Length == 10 && Stars() == 3, "10 fiches et 3 favoris");
@@ -198,6 +242,10 @@ static partial class Recette
         Click("Liste");
         if (SystemParameters.WorkArea.Height < 861) window.Height = 861;
         Proof("G05");
+        window.Width = 680;
+        Proof("liste-680");
+        window.Width = 1198;
+        Layout();
         Check(!All<ScrollViewer>().Any(x => x.ScrollableHeight > 0), "liste de référence sans défilement");
         Check(Titles().Length == 10, "liste complète");
         void SortBy(string label)
@@ -284,7 +332,10 @@ static partial class Recette
         window.Width = 800;
         window.Height = 540;
         Proof("etroit");
+        window.Width = 680;
+        Proof("edition-etroite");
         Click("Bibliothèque");
+        Proof("popup-etroite");
         Click("Ne pas enregistrer");
         Click("Nouvelle capture");
         window = workshop.Bar;

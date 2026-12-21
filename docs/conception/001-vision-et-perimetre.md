@@ -48,7 +48,7 @@ La bibliothèque interne ne contient donc **que des captures créées avec Ma Ca
 
 ### 2.3 Hors V0 [VALIDÉ]
 
-- Gestion **avancée** de plusieurs moniteurs.
+- Assemblage ou panorama de plusieurs moniteurs.
 - Capture ou montage vidéo.
 - OCR et reconnaissance automatique du contenu.
 - Retouche photo avancée : filtres, colorimétrie, effets, masques.
@@ -68,6 +68,8 @@ D’autres fonctions seront volontairement exclues si elles compromettent la sim
 **[VALIDÉ]** La capture doit être placée sans délai dans un **espace de récupération persistant**, afin de ne pas disparaître en cas de plantage avant son enregistrement définitif. Il ne s’agit **pas** d’une table SQLite `TEMP`, qui disparaîtrait avec sa connexion.
 
 **[VALIDÉ]** Les trois modes de V0 sont **zone rectangulaire, fenêtre et écran entier**, avec **zone rectangulaire présélectionnée au lancement**. Le raccourci global de V0 est **`Ctrl + Alt + C`**, distinct de l'outil Windows ; sa personnalisation est reportée en V2.
+
+Une prise concerne un seul écran actif, choisi par le geste, où que soit le bandeau. Réduire conserve le travail et laisse le rappel global disponible dans l’instance ouverte.
 
 ### 3.2 Annoter et documenter, sans étape supplémentaire
 

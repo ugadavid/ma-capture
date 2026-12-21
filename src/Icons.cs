@@ -1,7 +1,7 @@
 // Tracés des SVG de docs/graphisme/ma-capture-prototype.html (viewBox 24 ou 64).
 namespace MaCapture;
 
-enum Symbol { Logo, Full, Area, Window, Pictures, Close, Pencil, Gallery, Help, Exit, Select, Rect, Ellipse, Arrow, Line, Text, Undo, Redo, Minus, Plus, Fit, Copy, Info, Delete, Export, Save, Edit, Photos, Question, Cross, Grid, Star, Unfiled, Add, Folder, List, Search, Filter, Down, Sort, More, Open, Remove }
+enum Symbol { Logo, Full, Area, Window, Pictures, Close, Pencil, Gallery, Help, Exit, Select, Rect, Ellipse, Arrow, Line, Text, Undo, Redo, Minus, Plus, Fit, Copy, Info, Delete, Export, Save, Edit, Photos, Question, Cross, Grid, Star, Unfiled, Add, Folder, List, Search, Filter, Down, Sort, More, Open, Remove, Minimize }
 
 static partial class Ui
 {
@@ -94,6 +94,9 @@ static partial class Ui
                 break;
             case Symbol.Redo:
                 Shape(Geometry.Parse("m15 14 5-5-5-5m5 5h-9a7 7 0 0 0 0 14h2"));
+                break;
+            case Symbol.Minimize:
+                Shape(Geometry.Parse("M5 12h14"));
                 break;
             case Symbol.Minus:
                 Shape(new EllipseGeometry(new Point(10.6, 10.6), 6.4, 6.4));

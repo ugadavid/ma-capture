@@ -186,6 +186,8 @@ sealed partial class Workshop
             if (e.Key == Key.Escape) CancelStroke();
             else return;
         }
+        else if (e.Key == Key.Enter && Keyboard.FocusedElement is Button button &&
+            System.Windows.Automation.AutomationProperties.GetName(button) == "Réduire") return;
         else if (textInput != null && e.Key is Key.Enter or Key.Escape)
         {
             FinishText(e.Key == Key.Escape);
@@ -237,7 +239,7 @@ sealed partial class Workshop
         {
             if (e.NewFocus is DependencyObject target && Window.GetWindow(target) == Main &&
                 System.Windows.Automation.AutomationProperties.GetName(target) is not
-                    ("Aide" or "Zoom avant" or "Zoom arrière" or "Adapter" or "Taille réelle (100 %)")) FinishText();
+                    ("Aide" or "Réduire" or "Zoom avant" or "Zoom arrière" or "Adapter" or "Taille réelle (100 %)")) FinishText();
         };
     }
 

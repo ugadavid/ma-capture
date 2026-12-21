@@ -50,7 +50,7 @@ La lettre n’impose aucun framework de test ni seuil de couverture arbitraire. 
 
 | ID | Exigence [VALIDÉ] | Critère d’acceptation | Contrôle |
 |---|---|---|---|
-| EX-01 | Capturer **zone rectangulaire**, **fenêtre** et **écran entier** | Chacun des trois modes crée une image correspondant à la zone choisie | A+M |
+| EX-01 | Capturer **zone rectangulaire**, **fenêtre** et **écran entier** | Sur chaque écran actif, contrôler les pixels et dimensions du rectangle borné à son écran de départ, de la fenêtre limitée à l’écran cliqué et du plein écran choisi (immédiat si unique). Refuser une cible disparue ou modifiée | A+M |
 | EX-02 | Mode initial : **zone rectangulaire** | Au lancement, le mode proposé est « Zone rectangulaire » ; les deux autres restent sélectionnables | M |
 | EX-03 | Aucune création à l’abandon d’une sélection | Annuler la sélection avant prise de vue ne crée ni capture ni fiche vide | A+M |
 | EX-04 | Afficher immédiatement la nouvelle image dans l’éditeur | Image à gauche, outils actifs, informations à droite, sans autre écran | M |
@@ -164,7 +164,7 @@ Les sauvegardes/restaurations sont **manuelles**. Pas de sauvegardes planifiées
 | ID | Exigence [VALIDÉ] | Critère d'acceptation | Contrôle |
 |---|---|---|---|
 | EX-61 | Splash sans action et bandeau automatique | Splash sans bouton de continuation ; à la fin des contrôles réels il disparaît et le bandeau compact apparaît, sans délai artificiel | A+M |
-| EX-62 | Raccourci global `Ctrl + Alt + C` | Même lorsque Ma Capture n'a pas le focus, affiche le bandeau de l'instance unique, sans lancer immédiatement de capture ni remplacer `Win + Maj + S` ; si indisponible, erreur gérée sans bloquer le lancement | A+M |
+| EX-62 | Raccourci global `Ctrl + Alt + C` | Après Réduire, vérifier la restauration par la barre des tâches (taille, vue, saisie, historique, zoom, sélection, filtres et défilement). Même réduite, Échap après rappel retrouve la vue et le focus. Le raccourci affiche le bandeau de l'instance unique, sans lancer immédiatement de capture ni remplacer `Win + Maj + S` ; si indisponible, erreur gérée sans bloquer le lancement | A+M |
 | EX-63 | Favori persistant par capture | Actionner l'étoile modifie un booléen 0/1 de `Captures` ; l'état persiste après réouverture | A+M |
 | EX-64 | Favoris cohérents en mosaïque et liste | Le même état d'étoile et le même filtre **Favoris** fonctionnent dans les deux vues ; modifier le favori ne duplique aucune capture | A+M |
 | EX-65 | Popups applicatifs cohérents graphiquement | Les confirmations, récupérations et messages applicatifs respectent le style de `03-editeur-popup.png`, avec les boutons et conséquences définis en 002/004 ; les sélecteurs natifs de fichiers restent autorisés | M |

@@ -85,6 +85,11 @@ static partial class Recette
         View().ScrollToHorizontalOffset(85);
         Layout();
         Proof("liste-etroite");
+        Click("Réduire");
+        Check(window.WindowState == WindowState.Minimized, "liste réduite");
+        window.WindowState = WindowState.Normal;
+        Layout();
+        Check(View().VerticalOffset == 1800 && View().HorizontalOffset == 85, "défilement après réduction");
         Check(View().ExtentWidth == 862, $"largeur de table bornée à {View().ExtentWidth} malgré le titre long");
         Check(workshop.OriginalReads == 0 && Same(), "0 BLOB du démarrage à la liste défilée");
         OpenAt(32);
