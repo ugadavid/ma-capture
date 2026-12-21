@@ -43,8 +43,9 @@ Wait-Paint
 Assert-Test ((Read-Draft).annotations[1].width -eq 7) 'épaisseur avant tracé'
 Press-Control 'Flèche'
 Press-Control 'Couleur #e3ab33'
+Press-Control 'Taille réelle (100 %)'
 Press-Control 'Zoom arrière'
-Invoke-Mark 421 210 -103 -60 0.8
+Invoke-Mark 421 210 -103 -60 (0.8 * 540 / 645)
 Save-Proof 'zoom'
 Press-Control 'Adapter'
 Press-Control 'Ligne'
@@ -139,6 +140,8 @@ Save-Proof 'final'
 Test-Drawing pixels
 
 # Décaler les deux axes puis dessiner près du repère inférieur droit.
+Press-Control 'Taille réelle (100 %)'
+Press-Control 'Zoom avant'
 Press-Control 'Zoom avant'
 Press-Control 'Zoom avant'
 Press-Control 'Ligne'
@@ -158,11 +161,11 @@ try {
     while ($y -gt 520 -and $corner.GetPixel(772,$y).R -ne 218) { $y-- }
     Assert-Test ($x -gt 700 -and $y -gt 520) "coin de la mire $x $y"
 } finally { $corner.Dispose() }
-Invoke-Click ($r.X+$x-34) ($r.Y+$y-34) -100 -50
+Invoke-Click ($r.X+$x-32) ($r.Y+$y-32) -96 -48
 Wait-Paint 460
 $line = (Read-Draft).annotations[5]
 Assert-Test ($line.tool -eq 'Ligne' -and [Math]::Abs($line.a.x-520) -lt 2 -and [Math]::Abs($line.a.y-310) -lt 2 -and
-    [Math]::Abs($line.b.x-460) -lt 2 -and [Math]::Abs($line.b.y-280) -lt 2) 'coordonnées originales à 140 % après défilement'
+    [Math]::Abs($line.b.x-460) -lt 2 -and [Math]::Abs($line.b.y-280) -lt 2) 'coordonnées originales à 160 % après défilement'
 Press-Control 'Adapter'
 Press-Control 'Texte'
 Invoke-Mark 95 164

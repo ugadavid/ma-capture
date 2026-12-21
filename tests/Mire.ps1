@@ -13,8 +13,8 @@ public static class Pointer {
     [DllImport("user32")] public static extern void keybd_event(byte key,byte scan,int flags,int extra);
 }
 '@
-if ($Relance -and ((!$Annotations -and !$Edition) -or $Demo)) { throw 'Relance exige -Annotations en mode normal' }
-if ($Stockage -and $Annotations) { throw 'Choisir une seule recette' }
+if ($Relance -and ((!$Annotations -and !$Edition) -or $Demo)) { throw 'Relance exige -Annotations ou -Edition en mode normal' }
+if (($Stockage -and $Annotations) -or ($Edition -and ($Stockage -or $Annotations))) { throw 'Choisir une seule recette' }
 $mission = if ($Edition) { 'mc005' } elseif ($Annotations) { 'mc004' } else { 'mc003' }
 $profileName = "codex-$mission"
 $dir = Join-Path $env:LOCALAPPDATA "McSkys\MaCapture\profil-$profileName\travail"

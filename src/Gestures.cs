@@ -27,6 +27,8 @@ sealed partial class Workshop
             if (fitImage)
                 zoom = Math.Min((viewport.ActualWidth - 24) / ImageWidth, (viewport.ActualHeight - 24) / ImageHeight);
             zoomLabel.Text = $"{Math.Round(zoom * Dpi() * 100)} %";
+            // En taille réelle, caler aussi l’origine sur un pixel physique.
+            surface.UseLayoutRounding = Math.Abs(zoom * Dpi() - 1) < .00001;
             surface.LayoutTransform = new ScaleTransform(zoom, zoom);
             if (selected >= 0 && textInput == null && !picture.IsMouseCaptured) PaintMarks(draft!.Marks);
         }
@@ -86,7 +88,7 @@ sealed partial class Workshop
             Shadow(picture, 14, 3, .15);
             // La transformation WPF commune s’inverse aussi pour GetPosition(picture).
             surface.Children.Add(picture);
-            surface.Children.Add(textLayer = new Canvas());
+            surface.Children.Add(textLayer = new Canvas { UseLayoutRounding = false });
             viewport.Content = surface;
             viewport.HorizontalContentAlignment = HorizontalAlignment.Center;
             viewport.VerticalContentAlignment = VerticalAlignment.Center;
@@ -222,7 +224,7 @@ sealed partial class Workshop
         {
             pendingText = (mark with { Text = input.Text }).Inside(ImageWidth, ImageHeight);
             // Les marges du champ entourent le texte, sans participer au calcul de son origine.
-            input.Width = Math.Min(ImageWidth, Math.Max(72, pendingText.Bounds.Width + 6));
+            input.Width = Math.Min(Math.Max(12, ImageWidth - pendingText.A.X + 6), Math.Max(72, pendingText.Bounds.Width + 6));
             Canvas.SetLeft(frame, pendingText.A.X - 12);
             Canvas.SetTop(frame, pendingText.A.Y - 7);
         }
@@ -249,7 +251,7 @@ sealed partial class Workshop
         if (cancel || string.IsNullOrWhiteSpace(mark.Text))
         {
             PaintMarks(draft!.Marks);
-            CheckCancellation();
+            if (cancel) CheckCancellation();
             return;
         }
         if (selected < 0) ChangeMarks([.. draft!.Marks, mark]);
@@ -292,7 +294,7 @@ sealed partial class Workshop
         int HandleAt(Point p)
         {
             if (selected < 0) return -1;
-            var handles = draft!.Marks[selected].Handles;
+            var handles = draft!.Marks[selected].VisibleHandles(ImageWidth, ImageHeight, zoom);
             int closest = -1;
             double radius = 7 / zoom;
             for (int i = 0; i < handles.Length; i++)

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Windows.Media.Imaging;
 
 namespace MaCapture;
@@ -24,7 +25,7 @@ sealed record Mark(string Tool, Point A, Point B, string Color, int Width, strin
         return marks;
     }
 
-    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? TextSize { get; init; }
     internal double FontSize => TextSize ?? 23;
     internal FontWeight Weight => Width switch { 2 => FontWeights.Normal, 4 => Semi, _ => Bold };
@@ -47,6 +48,14 @@ sealed record Mark(string Tool, Point A, Point B, string Color, int Width, strin
         "Rectangle" or "Ellipse" => [A, new(B.X, A.Y), B, new(A.X, B.Y)],
         _ => [A, B]
     };
+
+    // Rentrer les poignées dans le cadre, y compris pour un texte plus large que la prise.
+    internal Point[] VisibleHandles(double width, double height, double scale)
+    {
+        double x = Math.Min(4 / scale, width / 2), y = Math.Min(4 / scale, height / 2);
+        return Handles.Select(p => new Point(Math.Clamp(p.X, x, width - x),
+            Math.Clamp(p.Y, y, height - y))).ToArray();
+    }
 
     internal Mark Inside(double width, double height)
     {
@@ -139,7 +148,7 @@ static class Annotations
                 var violet = BrushOf("#7653d6");
                 d.DrawRectangle(null, new Pen(violet, 1.5 / scale) { DashStyle = DashStyles.Dash },
                     Rect.Inflate(mark.Bounds, 5 / scale, 5 / scale));
-                foreach (var point in mark.Handles)
+                foreach (var point in mark.VisibleHandles(extent.Width, extent.Height, scale))
                     d.DrawEllipse(Brushes.White, new Pen(violet, 2 / scale), point, 4 / scale, 4 / scale);
             }
         }
