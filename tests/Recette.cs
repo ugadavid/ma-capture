@@ -173,7 +173,8 @@ static partial class Recette
         Proof("G01");
         window.Hide();
         bool compareZip = args.FirstOrDefault() == "--comparaison-zip";
-        var log = new Journal(compareZip ? "codex-mc012" : "temoin", true, Output);
+        bool compareShortcut = args.FirstOrDefault() == "--comparaison-raccourci";
+        var log = new Journal(compareShortcut ? "codex-mc013" : compareZip ? "codex-mc012" : "temoin", true, Output);
         var workshop = new Workshop(true, log);
         window = workshop.Bar;
         workshop.ShowBar(Stopwatch.GetTimestamp());
@@ -289,10 +290,11 @@ static partial class Recette
         window = workshop.Bar;
         window.Hide();
 
-        var normal = new Workshop(false, new Journal("vide-mc008", false, Output));
+        var normal = new Workshop(false, new Journal(compareShortcut ? "codex-mc013" : "vide-mc008", false, Output));
         normal.ShowBar(Stopwatch.GetTimestamp());
         window = normal.Bar;
         Proof("G02");
+        if (compareShortcut) { app.Shutdown(); return; }
         var area = SystemParameters.WorkArea;
         Check(Math.Abs(window.Left + window.Width / 2 - area.Left - area.Width / 2) <= 1 && Math.Abs(window.Top + 30 - area.Top - 10) <= 1, "bandeau centré en haut");
         Click("Bibliothèque");

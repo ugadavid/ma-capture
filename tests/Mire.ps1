@@ -2,7 +2,7 @@
 using namespace System.Windows.Automation
 using namespace System.Drawing
 using namespace System.Windows.Forms
-param([switch]$Demo, [switch]$Stockage, [switch]$Annotations, [switch]$Relance, [switch]$Edition, [switch]$Fiche, [switch]$Navigation, [switch]$Bibliotheque, [switch]$Classement, [switch]$Export, [switch]$Reprise, [switch]$Zip)
+param([switch]$Demo, [switch]$Stockage, [switch]$Annotations, [switch]$Relance, [switch]$Edition, [switch]$Fiche, [switch]$Navigation, [switch]$Bibliotheque, [switch]$Classement, [switch]$Export, [switch]$Reprise, [switch]$Zip, [switch]$Raccourci)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms,System.Drawing,UIAutomationClient,UIAutomationTypes
 Add-Type @'
@@ -21,7 +21,8 @@ if ($Navigation -and ($Demo -or $Fiche -or $Edition -or $Stockage -or $Annotatio
 if (($Fiche -and ($Edition -or $Stockage -or $Annotations)) -or ($Stockage -and $Annotations) -or ($Edition -and ($Stockage -or $Annotations))) { throw 'Choisir une seule recette' }
 if ($Reprise -and ($Demo -or $Stockage -or $Annotations -or $Edition -or $Fiche -or $Navigation -or $Bibliotheque -or $Classement -or $Export)) { throw 'Choisir une seule recette' }
 if ($Zip -and ($PSBoundParameters.Keys | Where-Object { $_ -notin 'Relance','Zip' })) { throw 'Choisir une seule recette' }
-$mission = if ($Zip) { 'mc012' } elseif ($Reprise) { 'mc011' } elseif ($Export) { 'mc010' } elseif ($Classement) { 'mc009' } elseif ($Bibliotheque) { 'mc008' } elseif ($Navigation) { 'mc007' } elseif ($Fiche) { 'mc006' } elseif ($Edition) { 'mc005' } elseif ($Annotations) { 'mc004' } else { 'mc003' }
+if ($Raccourci -and $PSBoundParameters.Count -ne 1) { throw 'Choisir une seule recette' }
+$mission = if ($Raccourci) { 'mc013' } elseif ($Zip) { 'mc012' } elseif ($Reprise) { 'mc011' } elseif ($Export) { 'mc010' } elseif ($Classement) { 'mc009' } elseif ($Bibliotheque) { 'mc008' } elseif ($Navigation) { 'mc007' } elseif ($Fiche) { 'mc006' } elseif ($Edition) { 'mc005' } elseif ($Annotations) { 'mc004' } else { 'mc003' }
 $profileName = "codex-$mission"
 $dir = Join-Path $env:LOCALAPPDATA "McSkys\MaCapture\profil-$profileName\travail"
 $png = Join-Path $dir 'capture-en-cours.png'
@@ -204,6 +205,10 @@ try {
     $visible = Read-Region $screen
     Assert-Test (Compare-Bitmap $visible $pattern) 'bureau entièrement fictif'
     $visible.Dispose()
+    if ($Raccourci) {
+        . "$PSScriptRoot\Raccourci.ps1"
+        return
+    }
     Start-TestApp
     if ($Zip) {
         . "$PSScriptRoot\Zip.ps1"
