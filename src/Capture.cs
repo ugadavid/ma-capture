@@ -79,7 +79,7 @@ sealed partial class Workshop
         dirty = true;
         Navigate(true);
         if (fresh) ProtectDraft();
-        bool shown = Main.IsVisible && !Bar.IsVisible && picture.IsVisible && ImageShown() &&
+        bool shown = MainShown && !Bar.IsVisible && picture.IsVisible && ImageShown() &&
             titleField.IsVisible && titleField.Text == draft!.Title && dirty && work.Intact(png);
         log.Check("capture " + name, "original protégé dans l’éditeur", shown ? "PNG relu, image affichée" : "écart",
             shown, "PNG décodé", start);

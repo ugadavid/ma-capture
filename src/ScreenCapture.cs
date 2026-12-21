@@ -21,7 +21,7 @@ static class ScreenCapture
     [DllImport("user32", EntryPoint = "GetWindowLongW")] static extern int GetStyle(nint window, int index);
     [DllImport("user32", EntryPoint = "SetWindowLongW")] static extern int SetStyle(nint window, int index, int style);
     [DllImport("user32")] static extern bool IsWindowVisible(nint window);
-    [DllImport("user32")] static extern bool IsIconic(nint window);
+    [DllImport("user32")] internal static extern bool IsIconic(nint window);
     [DllImport("user32")] static extern bool SetForegroundWindow(nint window);
     [DllImport("dwmapi")] static extern int DwmGetWindowAttribute(nint window, int attribute, out Bounds bounds, int size);
     [DllImport("dwmapi")] static extern int DwmFlush();

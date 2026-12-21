@@ -93,6 +93,7 @@ sealed partial class Workshop
     }
 
     double LayoutWidth => Main.WindowState == WindowState.Maximized ? Main.ActualWidth : Main.Width;
+    bool MainShown => Main.IsVisible && !ScreenCapture.IsIconic(new System.Windows.Interop.WindowInteropHelper(Main).Handle);
 
     int Breakpoint(double width) => editing ? width switch { <= 760 => 0, <= 1050 => 1, _ => 2 }
         : width switch { <= 700 => 0, <= 930 => 1, <= 1120 => 2, _ => 3 };
@@ -236,7 +237,7 @@ sealed partial class Workshop
             Bar.Hide();
             Main.Activate();
             Main.UpdateLayout();
-            bool visible = Main.IsVisible && !Bar.IsVisible && (target == null || draft == target) &&
+            bool visible = MainShown && !Bar.IsVisible && (target == null || draft == target) &&
                 (editor ? titleField.IsVisible && (draft == null || FieldsMatch(draft)) &&
                 (demo || draft == null || (picture.IsVisible && ImageShown())) : Displayed(list, Matches()));
             int loaded = archive.OriginalReads - reads;

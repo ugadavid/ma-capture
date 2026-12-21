@@ -62,9 +62,9 @@ sealed partial class Workshop
             if (Main.IsVisible)
             {
                 parked = true;
-                Main.Hide();
-                // Une prise depuis une vue propre peut rouvrir directement l’éditeur.
+                // Windows garde la réduction native si on change l’état après Hide().
                 if (Main.WindowState == WindowState.Minimized) Main.WindowState = WindowState.Normal;
+                Main.Hide();
             }
             if (Bar.WindowState == WindowState.Minimized) Bar.WindowState = WindowState.Normal;
             Bar.Show();
