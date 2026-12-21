@@ -106,6 +106,27 @@ static partial class Recette
         Click("Enregistrer");
         Click("Bibliothèque");
         Check(db.Linked(50)?.Thumbnail != null && All<Image>().Count() == 64, "aperçu régénéré après édition");
+        int reads = workshop.OriginalReads;
+        window.Width = 740;
+        window.Height = 540;
+        Layout();
+        Click("Tests");
+        Field("Recherche").Text = "Fiche 63";
+        Layout();
+        Click("Ajouter aux favoris");
+        Check(Boxes().Length == 1 && db.Linked(63)?.Favorite == true && Has("Réinitialiser"), "favori filtré en format réduit");
+        Proof("filtre-etroit");
+        Click("Favoris");
+        Click("Liste");
+        var star = All<Button>().Single(b => Name(b) == "Retirer des favoris");
+        star.BringIntoView();
+        Layout();
+        Proof("favoris-etroit");
+        Click("Retirer des favoris");
+        Check(!Boxes().Any() && db.Linked(63)?.Favorite == false && workshop.OriginalReads == reads,
+            "dernier favori retiré, résultat vide sans lecture d’original");
+        Click("Réinitialiser");
+        Check(Same(), "retour aux 64 lignes après retrait");
         window.Hide();
     }
 }

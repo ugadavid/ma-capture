@@ -2,7 +2,7 @@
 using namespace System.Windows.Automation
 using namespace System.Drawing
 using namespace System.Windows.Forms
-param([switch]$Demo, [switch]$Stockage, [switch]$Annotations, [switch]$Relance, [switch]$Edition, [switch]$Fiche, [switch]$Navigation, [switch]$Bibliotheque)
+param([switch]$Demo, [switch]$Stockage, [switch]$Annotations, [switch]$Relance, [switch]$Edition, [switch]$Fiche, [switch]$Navigation, [switch]$Bibliotheque, [switch]$Classement)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms,System.Drawing,UIAutomationClient,UIAutomationTypes
 Add-Type @'
@@ -14,10 +14,11 @@ public static class Pointer {
 }
 '@
 if ($Bibliotheque -and ($Demo -or $Navigation -or $Fiche -or $Edition -or $Stockage -or $Annotations)) { throw 'Choisir une seule recette' }
-if ($Relance -and ((!$Bibliotheque -and !$Annotations -and !$Edition -and !$Fiche -and !$Navigation) -or $Demo)) { throw 'Relance exige -Annotations, -Edition, -Fiche, -Navigation ou -Bibliotheque en mode normal' }
+if ($Classement -and ($Demo -or $Bibliotheque -or $Navigation -or $Fiche -or $Edition -or $Stockage -or $Annotations)) { throw 'Choisir une seule recette' }
+if ($Relance -and ((!$Classement -and !$Bibliotheque -and !$Annotations -and !$Edition -and !$Fiche -and !$Navigation) -or $Demo)) { throw 'Relance exige -Annotations, -Edition, -Fiche, -Navigation, -Bibliotheque ou -Classement en mode normal' }
 if ($Navigation -and ($Demo -or $Fiche -or $Edition -or $Stockage -or $Annotations)) { throw 'Choisir une seule recette' }
 if (($Fiche -and ($Edition -or $Stockage -or $Annotations)) -or ($Stockage -and $Annotations) -or ($Edition -and ($Stockage -or $Annotations))) { throw 'Choisir une seule recette' }
-$mission = if ($Bibliotheque) { 'mc008' } elseif ($Navigation) { 'mc007' } elseif ($Fiche) { 'mc006' } elseif ($Edition) { 'mc005' } elseif ($Annotations) { 'mc004' } else { 'mc003' }
+$mission = if ($Classement) { 'mc009' } elseif ($Bibliotheque) { 'mc008' } elseif ($Navigation) { 'mc007' } elseif ($Fiche) { 'mc006' } elseif ($Edition) { 'mc005' } elseif ($Annotations) { 'mc004' } else { 'mc003' }
 $profileName = "codex-$mission"
 $dir = Join-Path $env:LOCALAPPDATA "McSkys\MaCapture\profil-$profileName\travail"
 $png = Join-Path $dir 'capture-en-cours.png'
@@ -201,7 +202,9 @@ try {
     Assert-Test (Compare-Bitmap $visible $pattern) 'bureau entièrement fictif'
     $visible.Dispose()
     Start-TestApp
-    if ($Bibliotheque) {
+    if ($Classement) {
+        . "$PSScriptRoot\Classement.ps1"
+    } elseif ($Bibliotheque) {
         . "$PSScriptRoot\Bibliotheque.ps1"
     } elseif ($Navigation) {
         . "$PSScriptRoot\Navigation.ps1"
