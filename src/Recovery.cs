@@ -134,6 +134,12 @@ sealed partial class Workshop
         int reads = archive.OriginalReads, hashes = archive.HashReads;
         try
         {
+            if (archive.RecoverRestore())
+            {
+                initialized = false;
+                log.Check("reprise restauration ZIP", "paire antérieure", "deux empreintes vérifiées",
+                    true, "retour terminé", start);
+            }
             var (state, png) = work.Inspect();
             if (initialized && state == null && png == null) return false;
             initialized = false;

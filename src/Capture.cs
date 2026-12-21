@@ -108,7 +108,7 @@ sealed partial class Workshop
         return again;
     }
 
-    void ConfirmDiscard(Action next, bool recovered = false, Action? resumeInput = null)
+    void ConfirmDiscard(Action next, bool recovered = false, Action? resumeInput = null, Action<bool>? interrupted = null)
     {
         var png = original!;
         var before = draft!;
@@ -118,7 +118,11 @@ sealed partial class Workshop
             cleanupPending ? "La capture est enregistrée. Réessaie le nettoyage avant de poursuivre." :
             recovered && work.Tentative ? "Écriture interrompue. Vérifie le travail retrouvé avant de l’enregistrer." :
             "Souhaites-tu enregistrer la capture avant de poursuivre ?", null,
-            ("Enregistrer", () => { if (Save()) next(); else resumeInput?.Invoke(); }, true),
+            ("Enregistrer", () =>
+            {
+                if (Save()) next();
+                else { interrupted?.Invoke(false); resumeInput?.Invoke(); }
+            }, true),
             ("Ne pas enregistrer", () =>
             {
                 long start = Stopwatch.GetTimestamp();
@@ -135,6 +139,7 @@ sealed partial class Workshop
                 {
                     log.Check("abandon", "provisoire retiré", "suppression non confirmée", false, "abandon demandé", start, cause: ex);
                     Notify("Abandon impossible. Vérifie le dossier de travail. L’éditeur reste ouvert.");
+                    interrupted?.Invoke(false);
                     resumeInput?.Invoke();
                     return;
                 }
@@ -154,6 +159,7 @@ sealed partial class Workshop
                 log.Check("annulation navigation", "éditeur et travail intacts", ok ? "travail conservé" : "écart",
                     ok, "dialogue fermé", start, cancelled: true);
                 if (!ok) Notify("L’image ou le brouillon n’a pas pu être vérifié.");
+                interrupted?.Invoke(ok);
                 resumeInput?.Invoke();
             }, false));
     }

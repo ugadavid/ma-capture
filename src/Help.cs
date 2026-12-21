@@ -111,6 +111,8 @@ sealed partial class Workshop
             switch (index)
             {
                 case 0:
+                    Paragraph("En mode normal, ouvre ZIP dans Édition ou Bibliothèque. Sauvegarder crée une archive vérifiée du catalogue et des images. Restaurer remplace toute la bibliothèque après confirmation. Les changements plus récents seront perdus. Garde le ZIP original créé par Ma Capture, sans le recompresser.");
+                    Paragraph("Avant ces opérations, Enregistrer inclut tes modifications dans la bibliothèque actuelle. Ne pas enregistrer les abandonne. Annuler conserve le travail et interrompt la commande. Aucun brouillon ni journal ne figure dans le ZIP.");
                     Paragraph("Ma Capture réunit les outils pour annoter et retrouver tes captures. Depuis le bandeau, ouvre Bibliothèque. Passe de Mosaïque à Liste, puis à Édition. Nouvelle capture ramène au bandeau depuis la bibliothèque.");
                     Paragraph("Sur l’écran principal, trace un rectangle dans un sens ou l’autre, clique sur une fenêtre dégagée ou prends tout l’écran en mode normal. La capture des pixels visibles s’ouvre directement dans Édition.");
                     Paragraph("Choisis un outil, la couleur et l’épaisseur, puis glisse sur l’image. Avec Sélection, clique sur un objet pour ajuster son style. Pour écrire sur la prise, choisis Texte et clique sur l’image. Le champ Commentaire appartient à la fiche documentaire.");
@@ -143,6 +145,7 @@ sealed partial class Workshop
                     Paragraph($"Ma Capture · {Journal.Version}\nMode {log.Mode}\nConstruction du {Journal.Built} UTC\nRévision Git des sources\n{Journal.Revision}");
                     break;
                 case 3:
+                    Paragraph("La sauvegarde manuelle utilise les copies SQLite et la compression ZIP de .NET. Les empreintes des deux bases sont dans le commentaire de l’archive.");
                     Paragraph("Deux bases locales distinctes conservent le catalogue et les images. SQLite est dans le domaine public. Microsoft.Data.Sqlite est sous licence MIT et SQLitePCLRaw sous licence Apache 2.0.");
                     Paragraph("Les composants Windows User32, DWM et GDI repèrent les fenêtres et lisent les pixels visibles. WPF écrit et décode les PNG et JPEG. La copie d’image utilise le presse-papiers Windows. Les commandes de copie ci-dessous concernent uniquement le diagnostic.");
                     Paragraph($"Trucabule · interface et tracés SVG issus de la maquette Ma Capture. Segoe UI et Tahoma sont fournies par Windows sous licence Microsoft. C# et .NET {Environment.Version} avec WPF assurent les fenêtres et le dessin vectoriel. Code source .NET et WPF sous licence MIT, environnement Microsoft installé localement.");

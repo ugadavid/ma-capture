@@ -272,6 +272,10 @@ sealed partial class Workshop
             Tab("Bibliothèque", false, editing ? Symbol.Gallery : Symbol.Photos).Pad(4)).Pad(10), narrow ? 189 : 221);
         var tools = Row(IconButton(editing ? Symbol.Help : Symbol.Question, "Aide", () => Help(Main)),
             IconButton(editing ? Symbol.Exit : Symbol.Cross, "Fermer", Quit).Pad(7)).Pad(0, 0, 14);
+        if (!demo)
+            tools.Children.Insert(0, ChoiceButton("ZIP", Label("ZIP", 12, Violet, Bold),
+                b => Menu(b, [("Sauvegarder", () => ChooseZip(false)), ("Restaurer", () => ChooseZip(true))]),
+                68, 34).Pad(0, 0, 7));
         heading = Label("", 16, "#25304e", Heavy);
         heading.Text = editing ? DraftTitle : $"Bibliothèque — {records.Count} capture{(records.Count == 1 ? "" : "s")}";
         heading.FontSize = LayoutWidth <= 930 ? 13 : editing ? 17 : 16;

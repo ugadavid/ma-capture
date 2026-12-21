@@ -135,6 +135,11 @@ static partial class Recette
     [STAThread]
     static void Main(string[] args)
     {
+        if (args.FirstOrDefault() == "--zip")
+        {
+            TestZip(args);
+            return;
+        }
         if (args.FirstOrDefault() == "--reprise")
         {
             TestRecovery(args);
@@ -167,7 +172,8 @@ static partial class Recette
         window.Show();
         Proof("G01");
         window.Hide();
-        var log = new Journal("temoin", true, Output);
+        bool compareZip = args.FirstOrDefault() == "--comparaison-zip";
+        var log = new Journal(compareZip ? "codex-mc012" : "temoin", true, Output);
         var workshop = new Workshop(true, log);
         window = workshop.Bar;
         workshop.ShowBar(Stopwatch.GetTimestamp());
@@ -272,6 +278,7 @@ static partial class Recette
         Field("Description").Text = "hhh";
         Click("Bibliothèque");
         Proof("G03P");
+        if (compareZip) { app.Shutdown(); return; }
         Click("Annuler");
         window.Width = 800;
         window.Height = 540;

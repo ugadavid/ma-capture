@@ -108,7 +108,7 @@ sealed partial class Workshop
         return ok;
     }
 
-    void Leave(Action next)
+    void Leave(Action next, Action<bool>? interrupted = null)
     {
         if (cancelDialog != null || exiting) return;
         if (editing && draft != null && picture.IsMouseCaptured) CancelStroke();
@@ -128,7 +128,7 @@ sealed partial class Workshop
             BeginText(draft.Marks[index].A);
             textInput!.Select(input.SelectionStart, input.SelectionLength);
         }
-        ConfirmDiscard(next, resumeInput: ResumeInput);
+        ConfirmDiscard(next, resumeInput: ResumeInput, interrupted: interrupted);
     }
 
     Button deleteButton = null!;
