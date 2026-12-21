@@ -302,7 +302,10 @@ sealed partial class Workshop
         var star = Star(item);
         Cell(star, 7);
         Button menu = null!;
-        menu = IconButton(Symbol.More, "Actions", () => Menu(menu, [("Ouvrir", () => Open(item)), ("Supprimer", () => Delete(item))]), 30, "#75809a");
+        menu = IconButton(Symbol.More, "Actions", () =>
+        {
+            if (menu.IsVisible) Menu(menu, [("Ouvrir", () => Open(item)), ("Supprimer", () => Delete(item))]);
+        }, 30, "#75809a");
         menu.ToolTip = "Actions pour " + item.Title;
         Cell(menu, 8);
         var row = Size(Box(grid, White, 0, "#eceef5"), 0, 58);
@@ -333,7 +336,12 @@ sealed partial class Workshop
         Leave(() =>
         {
             // Après abandon, remettre à l'écran la fiche archivée avant de la proposer.
-            if (editing && draft != item) Render();
+            if (editing && draft != item)
+            {
+                Render();
+                Main.UpdateLayout();
+                deleteButton.Focus();
+            }
             var target = records.Single(x => x.Id == item.Id);
             var start = Stopwatch.GetTimestamp();
             byte[]? bytes = null;

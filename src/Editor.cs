@@ -121,12 +121,17 @@ sealed partial class Workshop
         {
             if (input == null || System.Windows.Automation.AutomationProperties.GetName(input) != "Texte sur l’image" ||
                 index < 0 || draft.Marks[index].Text != input.Text) return;
+            beforeGesture = draft;
+            wasDirty = dirty;
+            gestureStart = Stopwatch.GetTimestamp();
             selected = index;
             BeginText(draft.Marks[index].A);
             textInput!.Select(input.SelectionStart, input.SelectionLength);
         }
         ConfirmDiscard(next, resumeInput: ResumeInput);
     }
+
+    Button deleteButton = null!;
 
     Border EditorFooter()
     {
@@ -145,8 +150,13 @@ sealed partial class Workshop
         void Simulate() => Notify("Démonstration · aucun fichier créé, aucune image copiée.");
         Button export = null!;
         export = Command("Exporter", Symbol.Export, () => Menu(export, [("Exporter en PNG", Simulate), ("Exporter en JPEG", Simulate), ("Copier l’image", Simulate)], true), 122);
+        Button remove = null!;
+        deleteButton = remove = Command("Supprimer", Symbol.Delete, () =>
+        {
+            if (remove.IsVisible && editing && draft != null) Delete(draft);
+        }, 111);
         return Footer(Docked(Dock.Left, Label("▧", 20, "#4a5e88").Pad(0, 0, 8), status),
-            Row(Command("Supprimer", Symbol.Delete, () => Delete(draft!), 111), export.Pad(8),
+            Row(deleteButton, export.Pad(8),
                 Command("Enregistrer", Symbol.Save, () => Save(), 158, true).Pad(8)), 69);
     }
 

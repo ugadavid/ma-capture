@@ -248,17 +248,20 @@ sealed partial class Workshop
         textInput = null;
         pendingText = null;
         textLayer.Children.Clear();
+        // Après reprise de la saisie, l'outil Texte doit à nouveau créer au prochain clic.
+        int index = selected;
+        if (tool == "Texte") selected = -1;
         if (cancel || string.IsNullOrWhiteSpace(mark.Text))
         {
             PaintMarks(draft!.Marks);
             if (cancel) CheckCancellation();
             return;
         }
-        if (selected < 0) ChangeMarks([.. draft!.Marks, mark]);
+        if (index < 0) ChangeMarks([.. draft!.Marks, mark]);
         else
         {
             var marks = draft!.Marks.ToArray();
-            marks[selected] = mark;
+            marks[index] = mark;
             ChangeMarks(marks);
         }
     }
