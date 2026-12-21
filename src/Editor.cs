@@ -6,7 +6,27 @@ sealed partial class Workshop
     int nextId = 11;
     bool dirty, info;
     double? panelWidth;
-    TextBox titleField = null!;
+    TextBox titleField = null!, tagsField = null!, descriptionField = null!, commentField = null!;
+    TextBlock categoryLabel = null!;
+    const string Unclassified = "Non classée";
+    bool fillingFields;
+
+    void ShowStoredFields()
+    {
+        fillingFields = true;
+        try
+        {
+            if (titleField.Text != draft!.Title) titleField.Text = draft.Title;
+            if (tagsField.Text != draft.Tags) tagsField.Text = draft.Tags;
+            heading.Text = DraftTitle;
+        }
+        finally { fillingFields = false; }
+    }
+
+    bool FieldsMatch(Sample item) => titleField.Text == item.Title && tagsField.Text == item.Tags &&
+        descriptionField.Text == item.Description && commentField.Text == item.Comment &&
+        categoryLabel.Text == (item.Category == "" ? Unclassified : item.Category);
+
     TextBlock status = null!, zoomLabel = null!;
     Image picture = null!;
     string DraftTitle => draft == null ? "Aucune capture en cours" : draft.Title == "" ? "Capture sans titre" : draft.Title;
@@ -247,6 +267,53 @@ sealed partial class Workshop
         return b;
     }
 
+    string[]? SavedNames(bool tags)
+    {
+        if (demo) return tags ? records.SelectMany(x => x.Keywords).Distinct().Order().ToArray() : Categories;
+        long start = Stopwatch.GetTimestamp();
+        try { return archive.Names(tags); }
+        catch (Exception ex)
+        {
+            log.Check("classement", "liste disponible", "lecture impossible", false, "liste demandée", start, cause: ex);
+            Notify("Liste indisponible. Vérifie l’accès au catalogue.");
+            return null;
+        }
+    }
+
+    Button CategoryChoice()
+    {
+        categoryLabel = Label(string.IsNullOrEmpty(draft?.Category) ? Unclassified : draft.Category, 12, "#4d5a78");
+        void Select(string name)
+        {
+            categoryLabel.Text = name == "" ? Unclassified : name;
+            Modify(draft! with { Category = name });
+        }
+        const string create = "Nouvelle catégorie…";
+        void Add(string[] names)
+        {
+            var input = Input("Nom de la catégorie", "", "Ex. Tutoriels");
+            Dialog("Nouvelle catégorie", "La catégorie sera créée avec la fiche. Un nom identique réutilise la catégorie existante. Les majuscules comptent.", input,
+                ("Annuler", () => { }, false), ("Ajouter", () =>
+                {
+                    string name = input.Text.Trim();
+                    if (name is "" or Unclassified or create) { Notify("Choisis un nom non vide différent des commandes du menu."); return; }
+                    Select(name);
+                    if (names.Contains(name)) Notify("Catégorie existante sélectionnée.");
+                }, true));
+        }
+        void OpenMenu(Button button)
+        {
+            if (SavedNames(false) is not { } names) return;
+            var options = new List<(string, Action)> { (Unclassified, () => Select("")) };
+            if (!demo) options.Add((create, () => Add(names)));
+            foreach (var name in names) options.Add((name, () => Select(name)));
+            Menu(button, options);
+        }
+        var button = ChoiceButton("Catégorie", categoryLabel, OpenMenu);
+        Available(button, draft != null);
+        return button;
+    }
+
     UIElement Documentation()
     {
         var body = Stack();
@@ -254,8 +321,9 @@ sealed partial class Workshop
         TextBox Entry(string name, string? value, string hint, Action<string> update, bool multi = false)
         {
             var input = Input(name, value ?? "", hint, multi);
-            Available(input, draft != null && (demo || name == "Titre"));
-            input.TextChanged += (_, _) => update(input.Text);
+            Available(input, draft != null);
+            input.TextChanged += (_, _) => { if (!fillingFields) update(input.Text); };
+            input.LostKeyboardFocus += (_, _) => { if (protectTimer.IsEnabled) ProtectDraft(); };
             return input;
         }
         void Add(string name, UIElement control)
@@ -265,11 +333,7 @@ sealed partial class Workshop
         }
         titleField = Entry("Titre", draft?.Title, "Titre de la capture", s => Modify(draft! with { Title = s }));
         Add("Titre", Field(titleField));
-        const string none = "Non classée";
-        var category = Choice("Catégorie", string.IsNullOrEmpty(draft?.Category) ? none : draft.Category, [none, .. Categories],
-            value => Modify(draft! with { Category = value == none ? "" : value }));
-        Available(category, draft != null && demo);
-        Add("Catégorie", category);
+        Add("Catégorie", CategoryChoice());
         var chips = new WrapPanel();
         void Tags()
         {
@@ -278,10 +342,26 @@ sealed partial class Workshop
                 chips.Children.Add(Box(Label(t, 11, "#6549b9", Semi), "#eee7ff", 6, padding: 5).Pad(0, 0, 5, 2));
         }
         Tags();
-        var tags = Entry("Tags", draft?.Tags, "Ajouter des tags, séparés par des virgules", s => { Modify(draft! with { Tags = s }); Tags(); });
-        Add("Tags", Field(Stack(chips, Size(tags, 0, 30)), 0));
-        Add("Description", Field(Entry("Description", draft?.Description, "Description facultative...", s => Modify(draft! with { Description = s }), true), 69));
-        Add("Commentaire", Field(Entry("Commentaire", draft?.Comment, "Remarques sur cette capture...", s => Modify(draft! with { Comment = s }), true), 69));
+        tagsField = Entry("Tags", draft?.Tags, "Ajouter des tags, séparés par des virgules", s => { Modify(draft! with { Tags = s }); Tags(); });
+        tagsField.ToolTip = "Sépare les tags par des virgules. Flèche bas pour réutiliser un tag.";
+        tagsField.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key != Key.Down) return;
+            e.Handled = true;
+            if (SavedNames(true) is not { } names) return;
+            var choices = names.Except(draft!.Keywords).ToArray();
+            if (choices.Length == 0) { Notify("Aucun autre tag enregistré. Saisis un nouveau nom."); return; }
+            Menu(tagsField, choices.Select(name => (name, (Action)(() =>
+            {
+                tagsField.Text = string.Join(", ", draft.Keywords.Append(name));
+                tagsField.CaretIndex = tagsField.Text.Length;
+            }))));
+        };
+        Add("Tags", Field(Stack(chips, Size(tagsField, 0, 30)), 0));
+        descriptionField = Entry("Description", draft?.Description, "Description facultative...", s => Modify(draft! with { Description = s }), true);
+        commentField = Entry("Commentaire", draft?.Comment, "Remarques sur cette capture...", s => Modify(draft! with { Comment = s }), true);
+        Add("Description", Field(descriptionField, 69));
+        Add("Commentaire", Field(commentField, 69));
         var details = Stack(Label("Informations sur la capture", 13, "#3c4663", Bold));
         void Detail(string key, string? value) => details.Children.Add(Docked(Dock.Right, Label(draft == null ? "—" : value!, 12, Ink, Bold), Label(key, 12, "#718099")).Pad(0, 15));
         Detail("Date et heure", draft?.Date.ToString("dd/MM/yyyy HH:mm"));

@@ -69,7 +69,7 @@ sealed partial class Workshop
     }
 
     static Sample NewRecord(DateTime date) =>
-        new(0, $"Capture {date:yyyy-MM-dd HH-mm-ss}", date, "", "", "", "", false, 0, []);
+        new(0, Sample.DefaultTitle(date), date, "", "", "", "", false, 0, []);
 
     void OpenImage(WorkingPng png, Sample item, string name, long start, bool fresh = false)
     {
@@ -122,7 +122,11 @@ sealed partial class Workshop
                 long start = Stopwatch.GetTimestamp();
                 try
                 {
-                    if (cleanupPending) archive.Verify(before, png.Bytes);
+                    if (before.Id != 0)
+                    {
+                        var saved = records.Single(x => x.Id == before.Id);
+                        archive.Verify(saved, png.Bytes);
+                    }
                     work.Clear(png);
                 }
                 catch (Exception ex)
@@ -131,17 +135,18 @@ sealed partial class Workshop
                     Notify("Abandon impossible. Vérifie le dossier de travail. L’éditeur reste ouvert.");
                     return;
                 }
-                original = null;
-                source = "";
-                Load(null);
+                var restored = records.Find(x => x.Id == before.Id);
+                Load(restored);
+                original = restored == null ? null : png;
+                source = restored == null ? "" : "Bibliothèque";
                 log.Check("abandon", "provisoire retiré", "absence vérifiée", true, "nettoyage vérifié", start);
                 next();
             }, false),
             ("Annuler", () =>
             {
                 long start = Stopwatch.GetTimestamp();
-                bool ok = Main.IsVisible && editing && draft == before && dirty && titleField.Text == before.Title &&
-                    ImageShown() && work.Intact(png);
+                bool ok = Main.IsVisible && editing && draft == before && dirty && FieldsMatch(before) &&
+                    ImageShown() && (cleanupPending ? work.Intact(png) : work.Matches(before, png, recovered));
                 log.Check("annulation navigation", "éditeur et travail intacts", ok ? "travail conservé" : "écart",
                     ok, "dialogue fermé", start, cancelled: true);
                 if (!ok) Notify("L’image ou le brouillon n’a pas pu être vérifié.");

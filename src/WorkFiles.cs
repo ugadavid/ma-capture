@@ -3,8 +3,20 @@ using System.Text.Json;
 
 namespace MaCapture;
 
-sealed record WorkState(int? CaptureId, long? ImageId, string Titre, DateTime DateCapture, string Sha256, Mark[] Annotations)
+sealed record WorkState(int? CaptureId, long? ImageId, string Titre, DateTime DateCapture, string Sha256, Mark[] Annotations,
+    string Description, string Commentaire, string Categorie, string Tags)
 {
+    internal static WorkState From(Sample item, WorkingPng png) =>
+        new(item.Id == 0 ? null : item.Id, item.ImageId, item.Title, item.Date, png.Digest, item.Marks,
+            item.Description, item.Comment, item.Category, item.Tags);
+
+    internal Sample ApplyTo(Sample item) => item with
+    {
+        Title = Titre, Marks = Annotations, Description = Description, Comment = Commentaire,
+        Category = Categorie, Tags = Tags
+    };
+
+
     internal bool Same(WorkState? other) => other != null && Annotations.SequenceEqual(other.Annotations)
         && this == (other with { Annotations = Annotations });
 }
@@ -21,6 +33,8 @@ sealed class WorkFiles(string pngPath)
         {
             var state = JsonSerializer.Deserialize<WorkState>(File.ReadAllBytes(path), Mark.Json) ?? throw new InvalidDataException();
             Mark.Validate(state.Annotations);
+            if (state.Titre == null || state.Description == null || state.Commentaire == null ||
+                state.Categorie == null || state.Tags == null) throw new InvalidDataException();
             return state;
         }
         catch (FileNotFoundException) { return null; }
@@ -33,7 +47,7 @@ sealed class WorkFiles(string pngPath)
 
     internal void Write(Sample item, WorkingPng png)
     {
-        var state = new WorkState(item.Id == 0 ? null : item.Id, item.ImageId, item.Title, item.Date, png.Digest, item.Marks);
+        var state = WorkState.From(item, png);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         string pending = path + "." + Path.GetRandomFileName() + ".part";
         var file = new FileStream(pending, FileMode.CreateNew, FileAccess.Write);
@@ -51,6 +65,9 @@ sealed class WorkFiles(string pngPath)
         }
         finally { File.Delete(pending); }
     }
+
+    internal bool Matches(Sample item, WorkingPng png, bool recovered) =>
+        (recovered && last == null && HasPng || WorkState.From(item, png).Same(last)) && Intact(png);
 
     internal bool Intact(WorkingPng png)
     {

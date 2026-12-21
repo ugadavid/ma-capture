@@ -187,7 +187,7 @@ sealed partial class Workshop
             Bar.Hide();
             Main.Activate();
             Main.UpdateLayout();
-            bool visible = Main.IsVisible && !Bar.IsVisible && (editor ? titleField.IsVisible && titleField.Text == (draft?.Title ?? "") &&
+            bool visible = Main.IsVisible && !Bar.IsVisible && (editor ? titleField.IsVisible && (draft == null || FieldsMatch(draft)) &&
                 (demo || draft == null || (picture.IsVisible && ImageShown())) : Displayed(list, Matches()));
             log.Check("navigation", editor ? "éditeur" : "bibliothèque", visible ? (editor ? "éditeur visible" : "bibliothèque visible") : "vue absente",
                 visible, "contenu installé", start);

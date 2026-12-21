@@ -9,7 +9,16 @@ record Sample(int Id, string Title, DateTime Date, string Category, string Tags,
     internal long? ImageId { get; init; }
     internal byte[]? Thumbnail { get; init; }
     internal ImageSource? Preview { get; init; }
-    internal string[] Keywords => Tags.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    internal string[] Keywords => Tags.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+        .Distinct(StringComparer.Ordinal).ToArray();
+
+    internal static string DefaultTitle(DateTime date) => $"Capture {date:yyyy-MM-dd HH-mm-ss}";
+
+    internal Sample ForStorage() => this with
+    {
+        Title = string.IsNullOrWhiteSpace(Title) ? DefaultTitle(Date) : Title,
+        Tags = string.Join(", ", Keywords)
+    };
 }
 
 static class Samples

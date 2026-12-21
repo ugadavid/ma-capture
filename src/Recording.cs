@@ -65,7 +65,9 @@ sealed partial class Workshop
             if (work.HasPng && !png.Unchanged(log.WorkPath)) throw new InvalidDataException();
             if (dirty && !cleanupPending)
             {
-                work.Write(draft!, png);
+                draft = draft!.ForStorage();
+                ShowStoredFields();
+                work.Write(draft, png);
                 stage = "JSON relu";
                 message = "Image non vérifiée. Le travail reste ouvert.";
                 if (draft!.ImageId == null)
@@ -87,14 +89,20 @@ sealed partial class Workshop
                         draft = draft with { Id = stored.Id };
                     }
                 }
-                var thumbnail = png.Thumbnail(draft.Marks);
-                draft = archive.Write(draft with { Thumbnail = thumbnail, Preview = WorkingPng.Decode(thumbnail).Image });
+                var item = draft;
+                var saved = records.Find(x => x.Id == item.Id);
+                if (saved == null || !saved.Marks.SequenceEqual(item.Marks))
+                {
+                    var thumbnail = png.Thumbnail(item.Marks);
+                    item = item with { Thumbnail = thumbnail, Preview = WorkingPng.Decode(thumbnail).Image };
+                }
+                draft = archive.Write(item);
                 stage = "transaction catalogue validée";
             }
 
             message = "Paire non vérifiée. Le travail reste ouvert.";
             archive.Verify(draft!, png.Bytes);
-            stage = "fiche, miniature et original vérifiés";
+            stage = "fiche, liens, miniature et original vérifiés";
             Remember(draft!);
             if (dirty)
             {
@@ -105,7 +113,7 @@ sealed partial class Workshop
             }
             dirty = cleanupPending = false;
             status.Text = State;
-            log.Check("enregistrement", "paire exacte sans provisoire", "paire relue, travail terminé",
+            log.Check("enregistrement", "paire exacte sans provisoire", "fiche et liens relus, original vérifié, travail terminé",
                 true, "paire vérifiée", start);
             Notify("Capture enregistrée dans la bibliothèque.");
             return true;
@@ -143,9 +151,10 @@ sealed partial class Workshop
                 png ??= WorkingPng.Decode(archive.Original(linked.ImageId!.Value));
                 archive.Verify(linked with { Thumbnail = png.Thumbnail(linked.Marks) }, png.Bytes);
             }
-            if (png == null || (state != null && (state.Titre == null || state.Sha256 != png.Digest)))
+            if (png == null || (state != null && state.Sha256 != png.Digest))
                 throw new InvalidDataException();
-            if (linked != null && linked.Title == state!.Titre && linked.Marks.SequenceEqual(state.Annotations))
+            // Un premier enregistrement interrompu peut encore porter un capture_id nul.
+            if (linked != null && (WorkState.From(linked, png) with { CaptureId = state!.CaptureId }).Same(state))
             {
                 work.Clear(png);
                 log.Check("reprise", "paire exacte sans provisoire", "reliquat retiré", true, "paire vérifiée", start);
@@ -154,7 +163,7 @@ sealed partial class Workshop
 
             var date = state?.DateCapture ?? File.GetLastWriteTime(log.WorkPath);
             var item = linked ?? NewRecord(date) with { ImageId = state?.ImageId };
-            if (state != null) item = item with { Title = state.Titre, Marks = state.Annotations };
+            if (state != null) item = state.ApplyTo(item);
             OpenImage(png, item, "Travail retrouvé", start);
             ConfirmDiscard(() => ShowBar(Stopwatch.GetTimestamp()), true);
         }

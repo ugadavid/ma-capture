@@ -159,7 +159,7 @@ static partial class Ui
         return frame;
     }
 
-    internal static void Menu(Button owner, IEnumerable<(string label, Action click)> options, bool above = false)
+    internal static void Menu(FrameworkElement owner, IEnumerable<(string label, Action click)> options, bool above = false)
     {
         var items = Stack();
         var panel = Box(items, White, 11, Edge, 5);
@@ -200,14 +200,20 @@ static partial class Ui
         int w = 0, int h = 40, Symbol? icon = null, TextBlock? display = null)
     {
         var caption = display ?? Label(current, icon == null ? 12 : 11, "#4d5a78", icon == null ? FontWeights.Normal : Bold);
-        var content = Docked(Dock.Right, Icon(Symbol.Down, 14, "#8591a8"), caption);
-        if (icon != null) content = Docked(Dock.Left, Icon(icon.Value, 16, "#69718b").Pad(0, 0, 4), content);
-        Button b = null!;
-        b = Btn(name, content, () => Menu(b, values.Select(value => (value, (Action)(() =>
+        return ChoiceButton(name, caption, b => Menu(b, values.Select(value => (value, (Action)(() =>
         {
             caption.Text = value;
             change(value);
-        })))), w, h, icon == null ? "#fcfdff" : White, Edge, 10);
+        })))), w, h, icon);
+    }
+
+    internal static Button ChoiceButton(string name, TextBlock caption, Action<Button> open,
+        int w = 0, int h = 40, Symbol? icon = null)
+    {
+        var content = Docked(Dock.Right, Icon(Symbol.Down, 14, "#8591a8"), caption);
+        if (icon != null) content = Docked(Dock.Left, Icon(icon.Value, 16, "#69718b").Pad(0, 0, 4), content);
+        Button b = null!;
+        b = Btn(name, content, () => open(b), w, h, icon == null ? "#fcfdff" : White, Edge, 10);
         b.Padding = new(8, 0, 8, 0);
         b.HorizontalContentAlignment = HorizontalAlignment.Stretch;
         return b;

@@ -65,22 +65,34 @@ sealed class Archive(string directory)
         if (errors.Read()) throw new InvalidDataException();
     }
 
-    // Refuser un état que l'éditeur ne saurait restituer.
     const string Fields = """
-        SELECT id, image_id, titre, date_capture, miniature,
-               description='' AND commentaire='' AND categorie_id IS NULL AND favori=0
-               AND NOT EXISTS
-                   (SELECT 1 FROM CaptureTags WHERE capture_id=Captures.id), annotations_json
+        SELECT id, image_id, titre, date_capture, miniature, annotations_json,
+               description, commentaire, favori,
+               coalesce((SELECT nom FROM Categories WHERE id=categorie_id), ''),
+               coalesce((SELECT group_concat(t.nom, ', ' ORDER BY ct.rowid)
+                         FROM CaptureTags ct JOIN Tags t ON t.id=ct.tag_id
+                         WHERE ct.capture_id=Captures.id), '')
         FROM Captures
         """;
 
     static Sample Read(SqliteDataReader row)
     {
-        if (!row.GetBoolean(5)) throw new InvalidDataException();
         var date = DateTime.ParseExact(row.GetString(3), "O", CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
-        return new Sample(row.GetInt32(0), row.GetString(2), date, "", "", "", "", false, 0,
-            Mark.Validate(JsonSerializer.Deserialize<Mark[]>(row.GetString(6), Mark.Json)))
+        return new Sample(row.GetInt32(0), row.GetString(2), date, row.GetString(9), row.GetString(10),
+            row.GetString(6), row.GetString(7), row.GetBoolean(8), 0,
+            Mark.Validate(JsonSerializer.Deserialize<Mark[]>(row.GetString(5), Mark.Json)))
             { ImageId = row.GetInt64(1), Thumbnail = (byte[])row[4] };
+    }
+
+    internal string[] Names(bool tags)
+    {
+        using var db = Open("catalogue");
+        using var sql = db.CreateCommand();
+        sql.CommandText = tags ? "SELECT nom FROM Tags" : "SELECT nom FROM Categories";
+        using var rows = sql.ExecuteReader();
+        var names = new List<string>();
+        while (rows.Read()) names.Add(rows.GetString(0));
+        return names.Order().ToArray();
     }
 
     internal List<Sample> Library()
@@ -154,7 +166,9 @@ sealed class Archive(string directory)
     static void CheckRecord(Sample? actual, Sample expected)
     {
         if (actual == null || actual.Id != expected.Id || actual.ImageId != expected.ImageId ||
-            actual.Title != expected.Title || actual.Date != expected.Date ||
+            actual.Title != expected.Title || actual.Date != expected.Date || actual.Favorite != expected.Favorite ||
+            actual.Description != expected.Description || actual.Comment != expected.Comment ||
+            actual.Category != expected.Category || actual.Tags != expected.Tags ||
             !actual.Marks.SequenceEqual(expected.Marks) ||
             !actual.Thumbnail!.AsSpan().SequenceEqual(expected.Thumbnail)) throw new InvalidDataException();
     }
@@ -166,15 +180,30 @@ sealed class Archive(string directory)
         using var tx = db.BeginTransaction();
         using var sql = db.CreateCommand();
         sql.Transaction = tx;
+        long Resolve(string table, string name)
+        {
+            using var lookup = db.CreateCommand();
+            lookup.Transaction = tx;
+            lookup.Parameters.AddWithValue("$name", name);
+            lookup.CommandText = $"INSERT INTO {table}(nom) VALUES($name) ON CONFLICT(nom) DO NOTHING";
+            lookup.ExecuteNonQuery();
+            lookup.CommandText = $"SELECT id FROM {table} WHERE nom=$name";
+            return (long)(lookup.ExecuteScalar() ?? throw new InvalidDataException());
+        }
+
         sql.Parameters.AddWithValue("$image", imageId);
         sql.Parameters.AddWithValue("$title", item.Title);
+        sql.Parameters.AddWithValue("$description", item.Description);
+        sql.Parameters.AddWithValue("$comment", item.Comment);
+        sql.Parameters.AddWithValue("$category", item.Category == "" ? DBNull.Value : Resolve("Categories", item.Category));
         sql.Parameters.AddWithValue("$preview", item.Thumbnail!);
         sql.Parameters.AddWithValue("$marks", JsonSerializer.Serialize(item.Marks, Mark.Json));
         if (item.Id == 0)
         {
             sql.CommandText = """
-                INSERT INTO Captures(image_id,titre,date_capture,miniature,annotations_json)
-                VALUES($image,$title,$date,$preview,$marks) RETURNING id
+                INSERT INTO Captures(image_id,titre,date_capture,miniature,annotations_json,
+                                     description,commentaire,categorie_id)
+                VALUES($image,$title,$date,$preview,$marks,$description,$comment,$category) RETURNING id
                 """;
             sql.Parameters.AddWithValue("$date", item.Date.ToString("O", CultureInfo.InvariantCulture));
             int id = checked((int)(long)(sql.ExecuteScalar() ?? throw new InvalidDataException()));
@@ -183,11 +212,24 @@ sealed class Archive(string directory)
         else
         {
             sql.CommandText = """
-                UPDATE Captures SET titre=$title, annotations_json=$marks, miniature=$preview
+                UPDATE Captures SET titre=$title, annotations_json=$marks, miniature=$preview,
+                    description=$description, commentaire=$comment, categorie_id=$category
                 WHERE id=$id AND image_id=$image
                 """;
             sql.Parameters.AddWithValue("$id", item.Id);
             if (sql.ExecuteNonQuery() != 1) throw new InvalidDataException();
+        }
+        using var links = db.CreateCommand();
+        links.Transaction = tx;
+        links.Parameters.AddWithValue("$id", item.Id);
+        links.CommandText = "DELETE FROM CaptureTags WHERE capture_id=$id";
+        links.ExecuteNonQuery();
+        links.CommandText = "INSERT INTO CaptureTags(capture_id,tag_id) VALUES($id,$tag)";
+        var tag = links.Parameters.Add("$tag", SqliteType.Integer);
+        foreach (var name in item.Keywords)
+        {
+            tag.Value = Resolve("Tags", name);
+            if (links.ExecuteNonQuery() != 1) throw new InvalidDataException();
         }
         CheckRecord(ByImage(db, imageId, tx), item);
         tx.Commit();
