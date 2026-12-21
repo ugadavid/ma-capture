@@ -79,7 +79,7 @@ sealed partial class Workshop
         dirty = true;
         Navigate(true);
         if (fresh) ProtectDraft();
-        bool shown = Main.IsVisible && !Bar.IsVisible && picture.IsVisible && picture.Source == png.Image &&
+        bool shown = Main.IsVisible && !Bar.IsVisible && picture.IsVisible && ImageShown() &&
             titleField.IsVisible && titleField.Text == draft!.Title && dirty && work.Intact(png);
         log.Check("capture " + name, "original protégé dans l’éditeur", shown ? "PNG relu, image affichée" : "écart",
             shown, "PNG décodé", start);
@@ -141,7 +141,7 @@ sealed partial class Workshop
             {
                 long start = Stopwatch.GetTimestamp();
                 bool ok = Main.IsVisible && editing && draft == before && dirty && titleField.Text == before.Title &&
-                    picture.Source == png.Image && work.Intact(png);
+                    ImageShown() && work.Intact(png);
                 log.Check("annulation navigation", "éditeur et travail intacts", ok ? "travail conservé" : "écart",
                     ok, "dialogue fermé", start, cancelled: true);
                 if (!ok) Notify("L’image ou le brouillon n’a pas pu être vérifié.");

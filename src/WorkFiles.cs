@@ -3,12 +3,14 @@ using System.Text.Json;
 
 namespace MaCapture;
 
-// Le titre est le seul champ modifiable de la fiche réelle à ce jalon.
-sealed record WorkState(int? CaptureId, long? ImageId, string Titre, DateTime DateCapture, string Sha256);
+sealed record WorkState(int? CaptureId, long? ImageId, string Titre, DateTime DateCapture, string Sha256, Mark[] Annotations)
+{
+    internal bool Same(WorkState? other) => other != null && Annotations.SequenceEqual(other.Annotations)
+        && this == (other with { Annotations = Annotations });
+}
 
 sealed class WorkFiles(string pngPath)
 {
-    static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower };
     readonly string path = Path.ChangeExtension(pngPath, ".json");
     WorkState? last;
     internal bool HasPng { get; set; }
@@ -17,17 +19,21 @@ sealed class WorkFiles(string pngPath)
     {
         try
         {
-            return JsonSerializer.Deserialize<WorkState>(File.ReadAllBytes(path), Json) ?? throw new InvalidDataException();
+            var state = JsonSerializer.Deserialize<WorkState>(File.ReadAllBytes(path), Mark.Json) ?? throw new InvalidDataException();
+            Mark.Validate(state.Annotations);
+            return state;
         }
         catch (FileNotFoundException) { return null; }
         catch (DirectoryNotFoundException) { return null; }
     }
 
+    bool Unchanged() => last == null ? Read() == null : last.Same(Read());
+
     internal WorkState? Inspect() => last = Read();
 
     internal void Write(Sample item, WorkingPng png)
     {
-        var state = new WorkState(item.Id == 0 ? null : item.Id, item.ImageId, item.Title, item.Date, png.Digest);
+        var state = new WorkState(item.Id == 0 ? null : item.Id, item.ImageId, item.Title, item.Date, png.Digest, item.Marks);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         string pending = path + "." + Path.GetRandomFileName() + ".part";
         var file = new FileStream(pending, FileMode.CreateNew, FileAccess.Write);
@@ -35,20 +41,20 @@ sealed class WorkFiles(string pngPath)
         {
             using (file)
             {
-                JsonSerializer.Serialize(file, state, Json);
+                JsonSerializer.Serialize(file, state, Mark.Json);
                 file.Flush(true);
             }
-            if (Read() != last) throw new InvalidDataException();
+            if (!Unchanged()) throw new InvalidDataException();
             File.Move(pending, path, overwrite: last != null);
             last = state;
-            if (Read() != state) throw new InvalidDataException();
+            if (!Unchanged()) throw new InvalidDataException();
         }
         finally { File.Delete(pending); }
     }
 
     internal bool Intact(WorkingPng png)
     {
-        try { return Read() == last && (!HasPng || png.Unchanged(pngPath)); }
+        try { return Unchanged() && (!HasPng || png.Unchanged(pngPath)); }
         catch (Exception) { return false; }
     }
 

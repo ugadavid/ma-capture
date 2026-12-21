@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using System.Text.Json;
 using System.Globalization;
 using System.IO;
 using System.Security.Cryptography;
@@ -64,12 +65,12 @@ sealed class Archive(string directory)
         if (errors.Read()) throw new InvalidDataException();
     }
 
-    // MC-003 : seul le titre est éditable. Refuser un état que l'éditeur ne saurait restituer.
+    // Refuser un état que l'éditeur ne saurait restituer.
     const string Fields = """
         SELECT id, image_id, titre, date_capture, miniature,
                description='' AND commentaire='' AND categorie_id IS NULL AND favori=0
-               AND annotations_json='[]' AND NOT EXISTS
-                   (SELECT 1 FROM CaptureTags WHERE capture_id=Captures.id)
+               AND NOT EXISTS
+                   (SELECT 1 FROM CaptureTags WHERE capture_id=Captures.id), annotations_json
         FROM Captures
         """;
 
@@ -77,7 +78,8 @@ sealed class Archive(string directory)
     {
         if (!row.GetBoolean(5)) throw new InvalidDataException();
         var date = DateTime.ParseExact(row.GetString(3), "O", CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
-        return new Sample(row.GetInt32(0), row.GetString(2), date, "", "", "", "", false, 0, [])
+        return new Sample(row.GetInt32(0), row.GetString(2), date, "", "", "", "", false, 0,
+            Mark.Validate(JsonSerializer.Deserialize<Mark[]>(row.GetString(6), Mark.Json)))
             { ImageId = row.GetInt64(1), Thumbnail = (byte[])row[4] };
     }
 
@@ -153,6 +155,7 @@ sealed class Archive(string directory)
     {
         if (actual == null || actual.Id != expected.Id || actual.ImageId != expected.ImageId ||
             actual.Title != expected.Title || actual.Date != expected.Date ||
+            !actual.Marks.SequenceEqual(expected.Marks) ||
             !actual.Thumbnail!.AsSpan().SequenceEqual(expected.Thumbnail)) throw new InvalidDataException();
     }
 
@@ -165,20 +168,24 @@ sealed class Archive(string directory)
         sql.Transaction = tx;
         sql.Parameters.AddWithValue("$image", imageId);
         sql.Parameters.AddWithValue("$title", item.Title);
+        sql.Parameters.AddWithValue("$preview", item.Thumbnail!);
+        sql.Parameters.AddWithValue("$marks", JsonSerializer.Serialize(item.Marks, Mark.Json));
         if (item.Id == 0)
         {
             sql.CommandText = """
-                INSERT INTO Captures(image_id,titre,date_capture,miniature)
-                VALUES($image,$title,$date,$preview) RETURNING id
+                INSERT INTO Captures(image_id,titre,date_capture,miniature,annotations_json)
+                VALUES($image,$title,$date,$preview,$marks) RETURNING id
                 """;
             sql.Parameters.AddWithValue("$date", item.Date.ToString("O", CultureInfo.InvariantCulture));
-            sql.Parameters.AddWithValue("$preview", item.Thumbnail!);
             int id = checked((int)(long)(sql.ExecuteScalar() ?? throw new InvalidDataException()));
             item = item with { Id = id };
         }
         else
         {
-            sql.CommandText = "UPDATE Captures SET titre=$title WHERE id=$id AND image_id=$image";
+            sql.CommandText = """
+                UPDATE Captures SET titre=$title, annotations_json=$marks, miniature=$preview
+                WHERE id=$id AND image_id=$image
+                """;
             sql.Parameters.AddWithValue("$id", item.Id);
             if (sql.ExecuteNonQuery() != 1) throw new InvalidDataException();
         }

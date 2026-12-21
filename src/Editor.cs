@@ -28,6 +28,7 @@ sealed partial class Workshop
         draft = item;
         dirty = item?.Id == 0;
         selected = -1;
+        tool = "Sélection";
         undo.Clear();
         redo.Clear();
         info = false;
@@ -38,7 +39,6 @@ sealed partial class Workshop
     {
         var now = DateTime.Now;
         Load(new Sample(0, $"Capture {now:yyyy-MM-dd HH-mm-ss}", now, "", "", "", "", false, mode == 0 ? 2 : mode == 2 ? 1 : 0, []));
-        tool = "Sélection";
         Navigate(true);
         Notify("Capture simulée · prête à être annotée.");
     }
@@ -59,6 +59,7 @@ sealed partial class Workshop
 
     bool Save()
     {
+        FinishText();
         if (draft == null) return false;
         if (!demo) return SaveArchive();
         long start = Stopwatch.GetTimestamp();
@@ -74,6 +75,7 @@ sealed partial class Workshop
 
     void Leave(Action next)
     {
+        FinishText();
         if (!editing || !dirty || draft == null) { next(); return; }
         if (!demo) { ConfirmDiscard(next); return; }
         var before = draft;
@@ -171,17 +173,19 @@ sealed partial class Workshop
         }
         foreach (string name in names)
         {
-            var b = Btn(name, "", () => { tool = name; PaintTools(); picture.Cursor = name == "Sélection" ? Cursors.Arrow : Cursors.Cross; }, 0, 43, radius: 10);
+            var b = Btn(name, "", () => { tool = name; PaintTools(); SelectMark(-1); picture.Cursor = ToolCursor; }, 0, 43, radius: 10);
             b.ToolTip = name;
-            Available(b, draft != null && demo);
+            Available(b, draft != null);
             options.Children.Add(b.Pad(0, 0, 0, 3));
             buttons.Add(b);
         }
         PaintTools();
         var palette = new WrapPanel();
-        string[] colors = ["#e34a65", "#7961d4", "#2a85d6", "#20b6a7", "#e3ab33"];
+        var colors = Mark.Colors;
+        var widthLabel = Label("", 12, "#4d5a78");
         void Highlight()
         {
+            widthLabel.Text = tiny ? $"{thickness}" : $"{thickness} px";
             for (int i = 0; i < colors.Length; i++)
             {
                 var b = (Button)palette.Children[i];
@@ -193,15 +197,21 @@ sealed partial class Workshop
         {
             var b = Btn("Couleur " + color, Size(Box(null, color, 4), 14, 14), () =>
             {
-                colorChoice = color; Highlight();
-                if (selected >= 0 && draft != null) ChangeMarks(draft.Marks.Select((m, i) => i == selected ? m with { Color = color } : m).ToArray());
+                colorChoice = color;
+                ApplyStyle();
             }, 21, 21, White, Edge, 7);
-            Available(b, draft != null && demo);
+            Available(b, draft != null);
             palette.Children.Add(b.Pad(0, 0, 3, 3));
         }
+        refreshStyle = Highlight;
         Highlight();
-        var widths = Choice("Épaisseur", $"{thickness} px", ["2 px", "4 px", "7 px"], val => thickness = val[0] - '0', 0, 37);
-        Available(widths, draft != null && demo);
+        var widths = Choice("Épaisseur", "", ["2 px", "4 px", "7 px"], val =>
+        {
+            thickness = val[0] - '0';
+            ApplyStyle();
+        }, h: 37, display: widthLabel);
+        if (tiny) widths.Padding = new(3, 0, 3, 0);
+        Available(widths, draft != null);
         options.Children.Add(Size(Box(null, "#edf0f7"), 0, 1).Pad(0, 8, 0, 13));
         if (!tiny) options.Children.Add(Label("Couleur", 11, "#43516a", Bold).Pad(7));
         options.Children.Add(palette.Pad(tiny ? 7 : 5, 7, 0, 12));
@@ -262,7 +272,7 @@ sealed partial class Workshop
         Detail("Date et heure", draft?.Date.ToString("dd/MM/yyyy HH:mm"));
         Detail("Dimensions", Dimensions);
         Detail("Source", demo ? "Capture simulée" : source);
-        Detail("Calques", demo ? "Image + annotations" : "Image originale");
+        Detail("Calques", "Image + annotations");
         var note = Label(draft == null ? "Aucune capture en cours" :
             "L’image originale reste intacte. La bibliothèque conserve uniquement les captures enregistrées.", 12, "#718099");
         note.TextWrapping = TextWrapping.Wrap;

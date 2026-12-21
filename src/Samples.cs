@@ -12,11 +12,6 @@ record Sample(int Id, string Title, DateTime Date, string Category, string Tags,
     internal string[] Keywords => Tags.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 }
 
-record Mark(string Tool, Point A, Point B, string Color, double Width)
-{
-    internal Rect Bounds => Tool == "Texte" ? new(A.X, A.Y - 24, 143, 30) : new(A, B);
-}
-
 static class Samples
 {
     internal static List<Sample> Seed() =>
@@ -47,44 +42,8 @@ static class Samples
 
     internal static DrawingImage Picture(Sample item, int selected = -1)
     {
-        var group = new DrawingGroup { ClipGeometry = new RectangleGeometry(new Rect(0, 0, 800, 500)) };
-        using (var d = group.Open())
-        {
-            d.DrawDrawing(scenes[item.Variant] ??= Scene(item.Variant));
-            foreach (var m in item.Marks)
-            {
-                var ink = BrushOf(m.Color);
-                var pen = new Pen(ink, m.Width) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
-                var b = m.Bounds;
-                switch (m.Tool)
-                {
-                    case "Rectangle": d.DrawRectangle(null, pen, b); break;
-                    case "Ellipse": d.DrawEllipse(null, pen, b.TopLeft + new Vector(b.Width / 2, b.Height / 2), b.Width / 2, b.Height / 2); break;
-                    case "Texte": Write(d, "Commentaire", m.A.X, m.A.Y, 23, m.Color); break;
-                    default:
-                        d.DrawLine(pen, m.A, m.B);
-                        if (m.Tool == "Flèche")
-                        {
-                            double angle = Math.Atan2(m.B.Y - m.A.Y, m.B.X - m.A.X);
-                            Point Wing(double a) => m.B - new Vector(19 * Math.Cos(a), 19 * Math.Sin(a));
-                            var tip = new StreamGeometry();
-                            using (var c = tip.Open())
-                            {
-                                c.BeginFigure(m.B, true, true);
-                                c.LineTo(Wing(angle - .5), true, false);
-                                c.LineTo(Wing(angle + .5), true, false);
-                            }
-                            d.DrawGeometry(ink, null, tip);
-                        }
-                        break;
-                }
-            }
-            if (selected >= 0 && selected < item.Marks.Length)
-                d.DrawRectangle(null, new Pen(BrushOf("#8670df"), 2) { DashStyle = DashStyles.Dash },
-                    Rect.Inflate(item.Marks[selected].Bounds, 6, 6));
-        }
-        group.Freeze();
-        return new DrawingImage(group);
+        var scene = scenes[item.Variant] ??= Scene(item.Variant);
+        return Annotations.Compose(new DrawingImage(scene), item.Marks, selected);
     }
 
     static void Write(DrawingContext d, string text, double x, double y, double size, string color, bool centered = false,

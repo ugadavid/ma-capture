@@ -188,7 +188,7 @@ sealed partial class Workshop
             Main.Activate();
             Main.UpdateLayout();
             bool visible = Main.IsVisible && !Bar.IsVisible && (editor ? titleField.IsVisible && titleField.Text == (draft?.Title ?? "") &&
-                (demo || draft == null || (picture.IsVisible && picture.Source == original!.Image)) : Displayed(list, Matches()));
+                (demo || draft == null || (picture.IsVisible && ImageShown())) : Displayed(list, Matches()));
             log.Check("navigation", editor ? "éditeur" : "bibliothèque", visible ? (editor ? "éditeur visible" : "bibliothèque visible") : "vue absente",
                 visible, "contenu installé", start);
         });
@@ -196,6 +196,7 @@ sealed partial class Workshop
 
     void Render()
     {
+        FinishText();
         page.Children.Clear();
         page.Background = BrushOf(editing ? "#f5f6fc" : "#f7f8fd");
         void Insert(UIElement item, Dock side)

@@ -197,9 +197,9 @@ static partial class Ui
     }
 
     internal static Button Choice(string name, string current, IEnumerable<string> values, Action<string> change,
-        int w = 0, int h = 40, Symbol? icon = null)
+        int w = 0, int h = 40, Symbol? icon = null, TextBlock? display = null)
     {
-        var caption = Label(current, icon == null ? 12 : 11, "#4d5a78", icon == null ? FontWeights.Normal : Bold);
+        var caption = display ?? Label(current, icon == null ? 12 : 11, "#4d5a78", icon == null ? FontWeights.Normal : Bold);
         var content = Docked(Dock.Right, Icon(Symbol.Down, 14, "#8591a8"), caption);
         if (icon != null) content = Docked(Dock.Left, Icon(icon.Value, 16, "#69718b").Pad(0, 0, 4), content);
         Button b = null!;

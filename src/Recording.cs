@@ -42,7 +42,7 @@ sealed partial class Workshop
         catch (Exception ex)
         {
             log.Check("provisoire", "JSON à jour", "écriture non confirmée", false, "saisie en mémoire", start, cause: ex);
-            Notify("Protection du titre indisponible. Garde l’éditeur ouvert et réessaie Enregistrer.");
+            Notify("Protection du brouillon indisponible. Garde l’éditeur ouvert et réessaie Enregistrer.");
         }
     }
 
@@ -80,8 +80,6 @@ sealed partial class Workshop
                 if (draft.Id == 0)
                 {
                     work.Write(draft, png);
-                    var thumbnail = png.Thumbnail();
-                    draft = draft with { Thumbnail = thumbnail, Preview = WorkingPng.Decode(thumbnail).Image };
                     // Un commit peut avoir réussi sans que l'appelant en ait reçu confirmation.
                     if (archive.Linked(imageId) is Sample stored)
                     {
@@ -89,7 +87,8 @@ sealed partial class Workshop
                         draft = draft with { Id = stored.Id };
                     }
                 }
-                draft = archive.Write(draft);
+                var thumbnail = png.Thumbnail(draft.Marks);
+                draft = archive.Write(draft with { Thumbnail = thumbnail, Preview = WorkingPng.Decode(thumbnail).Image });
                 stage = "transaction catalogue validée";
             }
 
@@ -142,11 +141,11 @@ sealed partial class Workshop
             {
                 if (linked.Date != state!.DateCapture) throw new InvalidDataException();
                 png ??= WorkingPng.Decode(archive.Original(linked.ImageId!.Value));
-                archive.Verify(linked with { Thumbnail = png.Thumbnail() }, png.Bytes);
+                archive.Verify(linked with { Thumbnail = png.Thumbnail(linked.Marks) }, png.Bytes);
             }
             if (png == null || (state != null && (state.Titre == null || state.Sha256 != png.Digest)))
                 throw new InvalidDataException();
-            if (linked != null && linked.Title == state!.Titre)
+            if (linked != null && linked.Title == state!.Titre && linked.Marks.SequenceEqual(state.Annotations))
             {
                 work.Clear(png);
                 log.Check("reprise", "paire exacte sans provisoire", "reliquat retiré", true, "paire vérifiée", start);
@@ -155,7 +154,7 @@ sealed partial class Workshop
 
             var date = state?.DateCapture ?? File.GetLastWriteTime(log.WorkPath);
             var item = linked ?? NewRecord(date) with { ImageId = state?.ImageId };
-            if (state != null) item = item with { Title = state.Titre };
+            if (state != null) item = item with { Title = state.Titre, Marks = state.Annotations };
             OpenImage(png, item, "Travail retrouvé", start);
             ConfirmDiscard(() => ShowBar(Stopwatch.GetTimestamp()), true);
         }
