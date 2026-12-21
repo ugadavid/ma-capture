@@ -2,7 +2,7 @@
 using namespace System.Windows.Automation
 using namespace System.Drawing
 using namespace System.Windows.Forms
-param([switch]$Demo, [switch]$Stockage, [switch]$Annotations)
+param([switch]$Demo, [switch]$Stockage, [switch]$Annotations, [switch]$Relance)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms,System.Drawing,UIAutomationClient,UIAutomationTypes
 Add-Type @'
@@ -13,6 +13,7 @@ public static class Pointer {
     [DllImport("user32")] public static extern void keybd_event(byte key,byte scan,int flags,int extra);
 }
 '@
+if ($Relance -and (!$Annotations -or $Demo)) { throw 'Relance exige -Annotations en mode normal' }
 if ($Stockage -and $Annotations) { throw 'Choisir une seule recette' }
 $mission = if ($Annotations) { 'mc004' } else { 'mc003' }
 $profileName = "codex-$mission"
@@ -198,7 +199,15 @@ try {
     Assert-Test (Compare-Bitmap $visible $pattern) 'bureau entièrement fictif'
     $visible.Dispose()
     Start-TestApp
-    if ($Annotations -and !$Demo) {
+    if ($Relance) {
+        Press-Control 'Bibliothèque'
+        $title = (Get-Content "$out\initial.json" -Raw | ConvertFrom-Json).titre
+        Press-Control "Ouvrir $title"
+        Assert-Test (Find-Control 'Capture enregistrée') 'fiche rouverte après nettoyage'
+        Save-Proof 'relance'
+        python -X utf8 "$PSScriptRoot\annotations.py" relance
+        if ($LASTEXITCODE) { throw 'Contrôle de relance' }
+    } elseif ($Annotations -and !$Demo) {
         . "$PSScriptRoot\Annotations.ps1"
     } elseif ($Stockage) {
         . "$PSScriptRoot\Stockage.ps1"

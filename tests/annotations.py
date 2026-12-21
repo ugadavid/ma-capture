@@ -65,7 +65,7 @@ else:
 print("OK JSON, miniature et BLOB", sha256(original).hexdigest())
 
 
-if action != "pixels":
+if action not in ("pixels", "relance"):
     sys.exit()
 
 
@@ -81,6 +81,13 @@ def ink(image, x, y, color, radius=3):
     return any(max(abs(a-b) for a, b in zip(image.getpixel((u, v)), color)) < 22
                for u in range(x-radius, x+radius+1) for v in range(y-radius, y+radius+1))
 
+
+if action == "relance":
+    box = (190, 207, 820, 586)
+    assert region(read("relance"), box) == region(read("final"), box)
+    assert not list((root / "travail").iterdir())
+    print("OK rendu identique après relance, travail vide")
+    sys.exit()
 
 red, gold, teal, blue = (227, 74, 101), (227, 171, 51), (32, 182, 167), (42, 133, 214)
 before = read("avant")
