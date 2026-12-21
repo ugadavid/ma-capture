@@ -47,7 +47,7 @@ Press-Control 'Titre'
 Press-Control 'Aide'
 foreach ($code in 49..52) { Send-TestKey $code }
 Send-TestKey 27
-Assert-Test ([AutomationElement]::FocusedElement.Current.Name -eq 'Titre') 'retour de l’aide au titre'
+Assert-Test ([AutomationElement]::FocusedElement.Current.Name -eq 'Titre') 'retour F1 au titre'
 Restart-AfterCheck neuf
 Test-Storage refus
 try {
