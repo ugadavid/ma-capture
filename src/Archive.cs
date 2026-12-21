@@ -6,7 +6,7 @@ using System.Security.Cryptography;
 
 namespace MaCapture;
 
-sealed class Archive(string directory)
+sealed partial class Archive(string directory)
 {
     SqliteConnection Open(string name, bool create = false)
     {
@@ -27,9 +27,16 @@ sealed class Archive(string directory)
         catch { db.Dispose(); throw; }
     }
 
-    internal void Initialize()
+    internal void Initialize(bool hasWork = false)
     {
         Directory.CreateDirectory(directory);
+        bool Present(string name)
+        {
+            try { File.GetAttributes(Path.Combine(directory, name + ".db")); return true; }
+            catch (FileNotFoundException) { return false; }
+        }
+        // Seul un profil neuf peut créer les deux schémas.
+        if (hasWork || Present("catalogue") || Present("images")) return;
         using (var images = Open("images", true))
         using (var schema = images.CreateCommand())
         {
@@ -212,16 +219,7 @@ sealed class Archive(string directory)
         using var db = Open("images");
         using var sql = db.CreateCommand();
         var hash = SHA256.HashData(bytes);
-        // Arrêt entre le commit du PNG et l'écriture de son ID dans le JSON.
-        sql.CommandText = "SELECT id FROM Images WHERE sha256=$hash";
         sql.Parameters.AddWithValue("$hash", hash);
-        using (var rows = sql.ExecuteReader())
-            while (rows.Read())
-            {
-                long id = rows.GetInt64(0);
-                if (Linked(id) == null && Original(id).AsSpan().SequenceEqual(bytes)) return id;
-            }
-
         // SQLite peut réutiliser l'identifiant d'une image supprimée avant sa fiche.
         using var tx = db.BeginTransaction();
         sql.Transaction = tx;

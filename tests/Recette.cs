@@ -133,8 +133,13 @@ static partial class Recette
     }
 
     [STAThread]
-    static void Main()
+    static void Main(string[] args)
     {
+        if (args.FirstOrDefault() == "--reprise")
+        {
+            TestRecovery(args);
+            return;
+        }
         Directory.CreateDirectory(Output);
         foreach (double scale in new[] { 1.0, 1.5 })
         {

@@ -11,9 +11,9 @@ sealed partial class Workshop
     string Dimensions => original == null ? "800 × 500 px" :
         $"{original.Image.PixelWidth} × {original.Image.PixelHeight} px";
 
-    internal void Start(long start)
+    internal void Start(long start, Action<int>? progress = null)
     {
-        if (demo || !Resume(start)) ShowBar(start);
+        if (demo || !Resume(start, progress)) ShowBar(start);
     }
 
     void Capture(int mode)
@@ -116,6 +116,7 @@ sealed partial class Workshop
         if (protectTimer.IsEnabled) ProtectDraft();
         Dialog(recovered ? "Capture retrouvée" : "Modifications non enregistrées",
             cleanupPending ? "La capture est enregistrée. Réessaie le nettoyage avant de poursuivre." :
+            recovered && work.Tentative ? "Écriture interrompue. Vérifie le travail retrouvé avant de l’enregistrer." :
             "Souhaites-tu enregistrer la capture avant de poursuivre ?", null,
             ("Enregistrer", () => { if (Save()) next(); else resumeInput?.Invoke(); }, true),
             ("Ne pas enregistrer", () =>
@@ -149,7 +150,7 @@ sealed partial class Workshop
                 long start = Stopwatch.GetTimestamp();
                 bool ok = Main.IsVisible && editing && draft == before && dirty && FieldsMatch(before) &&
                     (zoom, fitImage, selected, tool, info) == context && status.Text == State && ImageShown() &&
-                    (demo || (cleanupPending ? work.Intact(png) : work.Matches(before, png, recovered)));
+                    (demo || (cleanupPending ? work.Intact(png) : work.Matches(before, png)));
                 log.Check("annulation navigation", "éditeur et travail intacts", ok ? "travail conservé" : "écart",
                     ok, "dialogue fermé", start, cancelled: true);
                 if (!ok) Notify("L’image ou le brouillon n’a pas pu être vérifié.");

@@ -19,8 +19,12 @@ static class Program
         {
             var workshop = new Workshop(demo, new Journal(profile, demo));
             app.MainWindow = workshop.Bar;
-            splash.Close();
-            workshop.Start(start);
+            workshop.Start(start, step =>
+            {
+                if (step < 0) splash.Close();
+                else UpdateSplash(splash, step);
+            });
+            if (splash.IsVisible) splash.Close();
         }
         if (demo && args.Contains("--preview"))
         {
@@ -64,33 +68,44 @@ static class Program
         var title = Stack(Label("Ma Capture", 31, "#fafbff", Bold), Label("Trucabule", 19, "#b9c1ce").Pad(0, 3));
         var body = Stack(Row(Logo(72), Size(Box(null, "#67737e"), 1, 72).Pad(19, 0, 19), title),
             Size(Box(null, "#5a6672"), 0, 1).Pad(0, 23, 0, 19));
-        if (preview)
+        void Progress(int step)
         {
+            while (body.Children.Count > 2) body.Children.RemoveAt(2);
             string[] steps = ["Ouverture du catalogue...", "Vérification des images...", "Réconciliation des références...", "Préparation de l’interface..."];
             for (int i = 0; i < steps.Length; i++)
             {
-                var dot = Size(Box(null, i < 2 ? "#55b76c" : "Transparent", 11, i < 2 ? "#55b76c" : "#74808e"), 22, 22);
-                dot.BorderThickness = new(i < 2 ? 0 : 2);
-                if (i == 2)
+                var dot = Size(Box(null, i < step ? "#55b76c" : "Transparent", 11, i < step ? "#55b76c" : "#74808e"), 22, 22);
+                dot.BorderThickness = new(i < step ? 0 : 2);
+                if (i == step)
                 {
                     dot.BorderThickness = new(0);
                     dot.Child = new System.Windows.Shapes.Path { Data = Geometry.Parse("M5 19 A10 10 0 1 1 20 15"), StrokeThickness = 2, Stroke = BrushOf("#69a4f5") };
                 }
-                body.Children.Add(Row(dot, Label(steps[i], 15, i == 2 ? White : "#bac2ce", i == 2 ? Heavy : null).Pad(14)).Pad(0, i == 0 ? 0 : 13));
+                body.Children.Add(Row(dot, Label(steps[i], 15, i == step ? White : "#bac2ce", i == step ? Heavy : null).Pad(14)).Pad(0, i == 0 ? 0 : 13));
             }
-            var fill = Size(Box(null, "#75aaf6", 6), 218, 11);
+            int percent = preview ? 52 : 25 * step;
+            var fill = Size(Box(null, "#75aaf6", 6), 4.19 * percent, 11);
+            if (step == 0) fill.Visibility = Visibility.Hidden;
             fill.HorizontalAlignment = Left;
             body.Children.Add(Box(fill, "#4c5a6b", 6).Pad(0, 30));
-            body.Children.Add(Docked(Dock.Right, Label("52 %", 15, White), Label("Chargement en cours", 15, White, Bold)).Pad(0, 9));
-            body.Children.Add(Row(Icon(Symbol.Info, 18, "#c2cad6"), Label("Vérification des données locales au démarrage.", 12, "#c2cad6").Pad(8),
-                Label("Aperçu · clic pour sortir", 11, "#89caff", Bold).Pad(16)).Pad(0, 24));
+            body.Children.Add(Docked(Dock.Right, Label($"{percent} %", 15, White), Label("Chargement en cours", 15, White, Bold)).Pad(0, 9));
+            var note = Row(Icon(Symbol.Info, 18, "#c2cad6"), Label("Vérification des données locales au démarrage.", 12, "#c2cad6").Pad(8));
+            if (preview) note.Children.Add(Label("Aperçu · clic pour sortir", 11, "#89caff", Bold).Pad(16));
+            body.Children.Add(note.Pad(0, 24));
         }
-        else body.Children.Add(Label("Préparation de l’interface...", 15, White, Bold));
+        Progress(preview ? 2 : 0);
         var card = Box(body.Pad(32, 28, 32), White, 16, "#646f7b");
         card.Background = Fade("#343d47", "#222a34", 55);
         Shadow(card, 48, 18, .32);
-        var win = Floating(card, 485, preview ? 410 : 195, 50, preview ? "Ma Capture · Prévisualisation fictive" : "Ma Capture");
+        var win = Floating(card, 485, 410, 50, preview ? "Ma Capture · Prévisualisation fictive" : "Ma Capture");
+        win.Tag = (Action<int>)Progress;
         win.Closed += (_, _) => { if (Application.Current.MainWindow == win) Application.Current.Shutdown(); };
         return win;
+    }
+
+    internal static void UpdateSplash(Window splash, int step)
+    {
+        ((Action<int>)splash.Tag)(step);
+        splash.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Loaded);
     }
 }
