@@ -25,6 +25,11 @@ if action in ("ignorer", "retirer"):
 original = (out / "original.png").read_bytes()
 assert images.execute("SELECT id,blob,sha256 FROM Images").fetchall() == [(1, original, sha256(original).digest())]
 (row,) = catalog.execute("SELECT id,image_id,titre,annotations_json,miniature FROM Captures").fetchall()
+if action == "taille":
+    label = json.loads(row[3])[4]
+    assert 8 <= label["text_size"] < 23 and label["text"].endswith("de la prise")
+    print("OK taille du texte en base", label["text_size"])
+    sys.exit()
 first = action in ("premier", "attente")
 state = json.loads((out / ("initial.json" if first else "modifie.json")).read_bytes())
 assert row[:3] == (1, 1, state["titre"]) and json.loads(row[3]) == state["annotations"]
@@ -57,5 +62,18 @@ print("OK repères", [point(m) for m in marks])
 if action == "relance":
     def photo(name):
         return Image.open(out / (name + ".png")).convert("RGB")
+    assert photo("reel").crop((235, 232, 775, 562)).tobytes() == photo("original").tobytes()
+    def ink(name):
+        image = photo(name)
+        points = []
+        for x in range(310, 780):
+            for y in range(530, 563):
+                r, g, b = image.getpixel((x, y))
+                if r > 190 and g < 118 and b < 150:
+                    points.append((x, y))
+        return [edge(values) for values in zip(*points) for edge in (min, max)]
+    a, b = ink("saisie"), ink("texte")
+    assert max(abs(p - q) for p, q in zip(a, b)) <= 1, (a, b)
+    print("OK taille réelle et emprises du texte", a, b)
     assert photo("relance").crop((183, 201, 828, 593)).tobytes() == photo("final").crop((183, 201, 828, 593)).tobytes()
     print("OK rendu identique après relance")

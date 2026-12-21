@@ -183,9 +183,14 @@ Invoke-Source 450 310 -30 -42
 $label = (Read-State).annotations[4]
 Assert-Test ($label.a.y -lt 265 -and $label.text -ceq $long) 'déplacement du texte'
 Invoke-Source 509 287 -65 -8
-Assert-Test ((Read-State).annotations[4].text_size -lt 23 -and (Read-State).annotations[4].text_size -ge 8) 'poignée du texte'
+$size = (Read-State).annotations[4].text_size
+Assert-Test ($size -lt 23 -and $size -ge 8) "poignée du texte $size px"
+Send-TestKey 83 -Ctrl
+Confirm-Clean
+Test-Storage taille
 Send-TestKey 90 -Ctrl
 Send-TestKey 90 -Ctrl
+Send-TestKey 83 -Ctrl
 Confirm-Clean
 Press-Control 'Bibliothèque'
 Press-Control "Ouvrir $title"
@@ -225,10 +230,10 @@ Press-Control 'Adapter'
 Save-Proof 'etroit'
 Send-TestKey 90 -Ctrl
 Confirm-Clean
-# Coin supérieur gauche du rectangle à 325/540, image centrée à (317,5, 304).
+# Largeur 480. Le bord droit limite la translation horizontale à 15 pixels source.
 Invoke-Click ($r.X+182) ($r.Y+229) 18 12
 $rect = (Read-State).annotations[0]
-Assert-Test ([Math]::Abs($rect.a.x - 75) -le 2 -and [Math]::Abs($rect.a.y - 60) -le 2) "déplacement en vue adaptée $($rect.a.x),$($rect.a.y)"
+Assert-Test ([Math]::Abs($rect.a.x - 60) -le 1 -and $rect.b.x -eq 540 -and [Math]::Abs($rect.a.y - 60) -le 2) "déplacement en vue adaptée $($rect.a.x),$($rect.a.y)"
 Press-Control 'Bibliothèque'
 Assert-Test (Find-Control 'Ne pas enregistrer') 'alerte sur brouillon modifié'
 Send-TestKey 27
