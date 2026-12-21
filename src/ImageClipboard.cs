@@ -40,7 +40,7 @@ static class ImageClipboard
     {
         // CF_DIB = BMP sans les 14 octets du BITMAPFILEHEADER. BGR opaque pour Paint.
         var encoder = new BmpBitmapEncoder();
-        encoder.Frames.Add(BitmapFrame.Create(new FormatConvertedBitmap(image, PixelFormats.Bgr24, null, 0)));
+        encoder.Frames.Add(BitmapFrame.Create(image));
         using var buffer = new MemoryStream();
         encoder.Save(buffer);
         var dib = buffer.GetBuffer().AsSpan(14, checked((int)buffer.Length - 14)).ToArray();

@@ -48,7 +48,11 @@ sealed record WorkingPng(byte[] Bytes, BitmapSource Image)
         return buffer.ToArray();
     }
 
-    internal BitmapSource Render(Mark[] marks, double scale = 1)
+    // Une capture est opaque. Éliminer les arrondis alpha de WPF aux bords des glyphes.
+    internal BitmapSource Render(Mark[] marks) =>
+        new FormatConvertedBitmap(Render(marks, 1), PixelFormats.Bgr24, null, 0);
+
+    BitmapSource Render(Mark[] marks, double scale)
     {
         var visual = new DrawingVisual();
         int w = Math.Max(1, (int)Math.Round(Image.PixelWidth * scale));
