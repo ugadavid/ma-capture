@@ -134,7 +134,7 @@ sealed partial class Workshop
                     break;
                 case 1:
                     Paragraph(shortcutStatus + (registered
-                        ? " Le raccourci affiche le bandeau sans prendre d’image. Échap retrouve ta fiche ou ta bibliothèque. Choisir une prise demande de résoudre les modifications en cours. Termine d’abord tout dialogue ou sélection."
+                        ? " Le bandeau apparaît sans prendre d’image. Échap te ramène à ta fiche ou à la bibliothèque. Si tu choisis une nouvelle prise, tu peux enregistrer tes modifications, les abandonner ou annuler. Termine d’abord tout dialogue ou sélection."
                         : demo ? " La démonstration ne réserve aucun raccourci." : " Utilise le bandeau manuel. Pour réessayer, relance Ma Capture une fois la combinaison libre."));
                     Paragraph("Dans Édition ou Bibliothèque, Ctrl + N rappelle le bandeau sans lancer de prise. Alt + F4 demande la fermeture. Dans une confirmation, Tab change de bouton, Entrée valide le choix et Échap ou Alt + F4 annule.");
                     Paragraph("Entrée ou un clic hors du texte valide la saisie. Échap abandonne la saisie ou le geste en cours. Ctrl + S valide le texte et enregistre la capture. Échap dans la confirmation garde le brouillon ouvert.");

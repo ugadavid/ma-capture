@@ -14,7 +14,7 @@ sealed partial class Workshop
     [DllImport("user32")] static extern bool IsWindowEnabled(nint window);
     [DllImport("user32")] static extern int GetMessageTime();
 
-    readonly TextBlock shortcutWarning = Label("Ctrl+Alt+C indispo.", 10, "#99450e", Semi);
+    readonly TextBlock shortcutWarning = Label("Ctrl+Alt+C inactif", 10, "#99450e", Semi);
     bool registered, parked;
     int? restoreEnded;
     string shortcutStatus = "Ctrl + Alt + C est désactivé pour ce mode.";
@@ -63,6 +63,8 @@ sealed partial class Workshop
             {
                 parked = true;
                 Main.Hide();
+                // Une prise depuis une vue propre peut rouvrir directement l’éditeur.
+                if (Main.WindowState == WindowState.Minimized) Main.WindowState = WindowState.Normal;
             }
             if (Bar.WindowState == WindowState.Minimized) Bar.WindowState = WindowState.Normal;
             Bar.Show();
@@ -80,7 +82,6 @@ sealed partial class Workshop
     {
         parked = false;
         Bar.Hide();
-        if (Main.WindowState == WindowState.Minimized) Main.WindowState = WindowState.Normal;
         Main.Show();
         Main.Activate();
         if (FocusManager.GetFocusedElement(Main) is { } focus) Keyboard.Focus(focus);
