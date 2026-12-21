@@ -114,18 +114,19 @@ sealed partial class Workshop
                     Paragraph("Ma Capture réunit les outils pour annoter et retrouver tes captures. Depuis le bandeau, ouvre Bibliothèque. Passe de Mosaïque à Liste, puis à Édition. Nouvelle capture ramène au bandeau depuis la bibliothèque.");
                     Paragraph("Sur l’écran principal, trace un rectangle dans un sens ou l’autre, clique sur une fenêtre dégagée ou prends tout l’écran en mode normal. La capture des pixels visibles s’ouvre directement dans Édition.");
                     Paragraph("Choisis un outil, la couleur et l’épaisseur, puis glisse sur l’image. Avec Sélection, clique sur un objet pour ajuster son style. Pour écrire sur la prise, choisis Texte et clique sur l’image. Le champ Commentaire appartient à la fiche documentaire.");
-                    Paragraph("Enregistrer conserve le PNG intact, le titre et les objets séparés. La miniature change à l’enregistrement. Dans Bibliothèque, clique sur la miniature ou le titre pour rouvrir la prise. Réédition du texte, déplacement, historique, classement, favoris et suppression restent à venir en mode normal.");
+                    Paragraph("Enregistrer conserve le PNG intact, le titre et les objets séparés. La miniature change à l’enregistrement. Dans Bibliothèque, clique sur la miniature ou le titre pour rouvrir la prise. Classement, favoris et suppression de fiche restent à venir en mode normal.");
                     Paragraph("Le titre et les annotations validées sont protégés après une courte pause. À la reprise, Annuler garde le travail ouvert. Ne pas enregistrer abandonne le brouillon. Si le nettoyage échoue après validation, réessaie Enregistrer. Le contrôle général des bases reste à venir.");
                     Paragraph("Avec -Demo, ouvre une vignette ou un titre, essaie les outils et modifie la fiche. Enregistrer garde cet exemple en mémoire jusqu’à la fermeture. La relance réinitialise les dix exemples.");
                     Paragraph("La démo ne capture jamais le bureau. Aucun export ni copie d’image dans cette alpha. Le diagnostic local est actif.");
                     break;
                 case 1:
-                    Paragraph("Entrée ou un clic hors du texte valide la saisie. Échap abandonne le texte ou le tracé en cours. Ctrl + S valide le texte et enregistre la capture. Échap dans la confirmation garde le brouillon ouvert.");
-                    Paragraph("Depuis le bandeau, clique sur un mode pour lancer la prise. Échap ou clic droit annule la sélection. Dans l’éditeur, utilise +, − ou Adapter pour ajuster la vue.");
+                    Paragraph("Entrée ou un clic hors du texte valide la saisie. Échap abandonne la saisie ou le geste en cours. Ctrl + S valide le texte et enregistre la capture. Échap dans la confirmation garde le brouillon ouvert.");
+                    Paragraph("Depuis le bandeau, clique sur un mode pour lancer la prise. Échap ou clic droit annule la sélection. Sur l’image, zoome avec la molette ou + et −. Clique sur le pourcentage pour revenir à la taille réelle (100 %), sur Adapter pour suivre la fenêtre.");
                     Paragraph("F1 ouvre cette aide. Utilise 1 à 4 ou le pavé numérique pour choisir une rubrique. Tab avance, Maj + Tab recule. Échap annule le signalement ou ferme l’aide. Aucun raccourci global.");
                     Paragraph("Déplace la fenêtre par son en-tête. Un double-clic l’agrandit ou la restaure. Fais glisser la séparation à gauche de Documentation pour ajuster sa largeur.");
                     Paragraph("En démonstration, clique sur une étoile pour modifier les favoris. Dans Édition, glisse sur l’image pour tracer ou déplacer. Ctrl + S conserve la fiche en mémoire.");
-                    Paragraph("En démo, hors des champs de saisie, Ctrl + Z annule un tracé, Ctrl + Y le rétablit et Suppr retire la forme sélectionnée.");
+                    Paragraph("Avec Sélection, glisse un objet pour le déplacer et une poignée pour le redimensionner. Les traits et textes les plus récents ont priorité sur les intérieurs transparents. Double-clique sur un texte pour le modifier sur place.");
+                    Paragraph("Suppr retire l’objet sélectionné. Ctrl + Z annule et Ctrl + Y rétablit une modification des annotations (30 actions par séance). Dans un champ, ces touches agissent sur la saisie.");
                     break;
                 case 2:
                     Paragraph($"Ma Capture · {Journal.Version}\nMode {log.Mode}\nConstruction du {Journal.Built} UTC\nRévision Git des sources\n{Journal.Revision}");

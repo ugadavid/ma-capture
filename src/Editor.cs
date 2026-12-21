@@ -32,7 +32,7 @@ sealed partial class Workshop
         undo.Clear();
         redo.Clear();
         info = false;
-        zoom = 1;
+        fitImage = true;
     }
 
     void NewSample(int mode)
@@ -46,15 +46,30 @@ sealed partial class Workshop
     void Modify(Sample changed)
     {
         draft = changed;
-        dirty = true;
+        var saved = records.Find(x => x.Id == changed.Id);
+        dirty = saved == null || changed != (saved with { Marks = changed.Marks }) ||
+            !saved.Marks.SequenceEqual(changed.Marks);
         cleanupPending = false;
-        status.Text = State;
-        heading.Text = DraftTitle;
         if (!demo)
         {
             protectTimer.Stop();
-            protectTimer.Start();
+            if (dirty) protectTimer.Start();
+            else
+            {
+                // Ne pas ressusciter une modification annulée au prochain lancement.
+                long start = Stopwatch.GetTimestamp();
+                try { work.Clear(original!); }
+                catch (Exception ex)
+                {
+                    dirty = cleanupPending = true;
+                    log.Check("retour à la sauvegarde", "sans provisoire", "nettoyage impossible",
+                        false, "contenu identique", start, cause: ex);
+                    Notify("Provisoire non retiré. Réessaie Enregistrer avant de quitter.");
+                }
+            }
         }
+        status.Text = State;
+        heading.Text = DraftTitle;
     }
 
     bool Save()
@@ -173,7 +188,7 @@ sealed partial class Workshop
         }
         foreach (string name in names)
         {
-            var b = Btn(name, "", () => { tool = name; PaintTools(); SelectMark(-1); picture.Cursor = ToolCursor; }, 0, 43, radius: 10);
+            var b = Btn(name, "", () => { FinishText(); tool = name; PaintTools(); SelectMark(-1); picture.Cursor = ToolCursor; }, 0, 43, radius: 10);
             b.ToolTip = name;
             Available(b, draft != null);
             options.Children.Add(b.Pad(0, 0, 0, 3));
@@ -228,7 +243,7 @@ sealed partial class Workshop
     {
         var b = Btn(name, Icon(symbol, 19, history ? "#6b5cb0" : "#364d71"), action, history ? 42 : 36, history ? 34 : 36, history ? "#f7f6fd" : "#f9f9fe", history ? null : "#e2e5f0", 10);
         b.ToolTip = name;
-        Available(b, draft != null && (demo || symbol is Symbol.Minus or Symbol.Plus or Symbol.Fit));
+        Available(b, draft != null && (demo || symbol != Symbol.Copy));
         return b;
     }
 

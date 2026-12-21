@@ -4,7 +4,8 @@ sealed partial class Workshop
 {
     string tool = "Sélection", colorChoice = "#e34a65";
     int thickness = 4, selected = -1;
-    double zoom = 1;
+    bool fitImage = true;
+    double zoom = 1; // Unités WPF par pixel source.
     readonly List<Mark[]> undo = [], redo = [];
 
     UIElement CanvasArea()
@@ -13,24 +14,49 @@ sealed partial class Workshop
         zoomLabel.TextAlignment = TextAlignment.Center;
         var viewport = Scroll(Box(null), true);
         picture = new Image { Stretch = System.Windows.Media.Stretch.Fill, Cursor = ToolCursor };
-        void Resize(double value)
+        var surface = new Grid
         {
-            zoom = Math.Clamp(value, .5, 1.8);
-            zoomLabel.Text = $"{Math.Round(zoom * 100)} %";
-            picture.Width = Math.Max(100, viewport.ViewportWidth - 24) * zoom;
-            picture.Height = picture.Width * 5 / 8;
-            if (original != null)
-            {
-                var image = original.Image;
-                double fit = Math.Min(Math.Max(1, viewport.ActualWidth - 24) / image.PixelWidth,
-                    Math.Max(1, viewport.ActualHeight - 24) / image.PixelHeight);
-                picture.Width = image.PixelWidth * fit * zoom;
-                picture.Height = image.PixelHeight * fit * zoom;
-            }
+            Width = ImageWidth, Height = ImageHeight, UseLayoutRounding = false,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        }.Pad(12, 12, 12, 12);
+        double Dpi() => VisualTreeHelper.GetDpi(Main).DpiScaleX;
+        void Resize()
+        {
+            if (viewport.ActualWidth <= 24 || viewport.ActualHeight <= 24) return;
+            if (fitImage)
+                zoom = Math.Min((viewport.ActualWidth - 24) / ImageWidth, (viewport.ActualHeight - 24) / ImageHeight);
+            zoomLabel.Text = $"{Math.Round(zoom * Dpi() * 100)} %";
+            surface.LayoutTransform = new ScaleTransform(zoom, zoom);
+            if (selected >= 0 && textInput == null && !picture.IsMouseCaptured) PaintMarks(draft!.Marks);
         }
-        var scale = Row(Mini(Symbol.Minus, "Zoom arrière", () => Resize(zoom - .2)),
-            Mini(Symbol.Plus, "Zoom avant", () => Resize(zoom + .2)).Pad(5),
-            Size(Box(zoomLabel, White, 9, "#e2e5f0"), 60, 34).Pad(5), Mini(Symbol.Fit, "Adapter", () => Resize(1)).Pad(5));
+        void Zoom(double? factor)
+        {
+            if (picture.IsMouseCaptured || draft == null) return;
+            long start = Stopwatch.GetTimestamp();
+            fitImage = factor == null;
+            if (!fitImage) zoom = factor!.Value / Dpi();
+            Resize();
+            viewport.UpdateLayout();
+            textInput?.Focus();
+            var size = picture.TransformToAncestor(viewport).TransformBounds(new Rect(picture.RenderSize));
+            bool ok = picture.IsVisible && Math.Abs(size.Width - ImageWidth * zoom) < 1 &&
+                Math.Abs(size.Height - ImageHeight * zoom) < 1;
+            log.Check("zoom", "taille de l’image", ok ? "dimensions vérifiées" : "écart", ok, "vue ajustée", start);
+            if (!ok) Notify("Impossible de vérifier le zoom.");
+        }
+        void Step(int direction)
+        {
+            double current = zoom * Dpi();
+            double step = current <= .2 && direction < 0 ? current / 2 : .2;
+            Zoom(Math.Clamp(Math.Round(current + direction * step, 3), .01, Math.Max(8, current)));
+        }
+        var actual = Btn("Taille réelle (100 %)", zoomLabel, () => Zoom(1), 60, 34, White, "#e2e5f0", 9);
+        actual.ToolTip = "Taille réelle (100 %)";
+        Available(actual, draft != null);
+        var scale = Row(Mini(Symbol.Minus, "Zoom arrière", () => Step(-1)),
+            Mini(Symbol.Plus, "Zoom avant", () => Step(1)).Pad(5),
+            actual.Pad(5), Mini(Symbol.Fit, "Adapter", () => Zoom(null)).Pad(5));
         var edit = Row(Mini(Symbol.Copy, "Copier l’image", () => Notify("Démonstration · aucune image copiée.")),
             Mini(Symbol.Undo, "Annuler", () => History(false)).Pad(5), Mini(Symbol.Redo, "Rétablir", () => History(true)).Pad(5));
         edit.HorizontalAlignment = Right;
@@ -58,19 +84,14 @@ sealed partial class Workshop
         {
             PaintMarks(draft.Marks);
             Shadow(picture, 14, 3, .15);
-            // Superposer la saisie au rectangle exact de l’image, hors marges du défilement.
-            var surface = new Grid
-            {
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            }.Pad(12, 12, 12, 12);
+            // La transformation WPF commune s’inverse aussi pour GetPosition(picture).
             surface.Children.Add(picture);
             surface.Children.Add(textLayer = new Canvas());
             viewport.Content = surface;
             viewport.HorizontalContentAlignment = HorizontalAlignment.Center;
             viewport.VerticalContentAlignment = VerticalAlignment.Center;
-            if (demo) viewport.ScrollChanged += (_, e) => { if (e.ViewportWidthChange != 0) Resize(zoom); };
-            else viewport.SizeChanged += (_, _) => Resize(zoom);
+            viewport.SizeChanged += (_, _) => Resize();
+            viewport.PreviewMouseWheel += (_, e) => { Step(Math.Sign(e.Delta)); e.Handled = true; };
             Gestures();
         }
         return Docked(Dock.Top, bar, area);
@@ -84,8 +105,10 @@ sealed partial class Workshop
 
     void PaintMarks(Mark[] marks)
     {
-        picture.Source = demo ? Samples.Picture(draft! with { Marks = marks }, selected)
-            : Annotations.Compose(original!.Image, marks, selected);
+        int highlight = textInput == null ? selected : -1;
+        if (textInput != null && selected >= 0) marks = marks.Where((_, i) => i != selected).ToArray();
+        picture.Source = demo ? Samples.Picture(draft! with { Marks = marks }, highlight, zoom)
+            : Annotations.Compose(original!.Image, marks, highlight, zoom);
         displayed = marks;
     }
 
@@ -109,10 +132,12 @@ sealed partial class Workshop
 
     void ApplyStyle()
     {
+        FinishText();
         refreshStyle();
         if (selected < 0) return;
         var marks = draft!.Marks.ToArray();
         marks[selected] = marks[selected] with { Color = colorChoice, Width = thickness };
+        if (marks[selected].Tool == "Texte") marks[selected] = marks[selected].Inside(ImageWidth, ImageHeight);
         ChangeMarks(marks);
     }
 
@@ -123,29 +148,32 @@ sealed partial class Workshop
             PaintMarks(draft.Marks);
             return;
         }
+        undo.Add(draft.Marks);
+        if (undo.Count > 30) undo.RemoveAt(0);
+        redo.Clear();
+        SetMarks(marks, "annotation");
+    }
+
+    void SetMarks(Mark[] marks, string action)
+    {
         long start = Stopwatch.GetTimestamp();
-        if (demo)
-        {
-            undo.Add(draft.Marks);
-            if (undo.Count > 30) undo.RemoveAt(0);
-            redo.Clear();
-        }
-        Modify(draft with { Marks = marks });
+        Modify(draft! with { Marks = marks });
         PaintMarks(marks);
-        bool ok = dirty && draft.Marks.SequenceEqual(marks) && ImageShown();
-        log.Check("annotation", "objets dans l’éditeur", ok ? "dessin en mémoire" : "écart", ok, "geste validé", start);
+        bool ok = draft!.Marks.SequenceEqual(marks) && ImageShown() && status.Text == State;
+        log.Check(action, "objets dans l’éditeur", ok ? "dessin en mémoire" : "écart", ok, "geste validé", start);
         if (!ok) Notify("Impossible de vérifier le dessin dans l’éditeur.");
     }
 
     void History(bool forward)
     {
+        FinishText();
         var from = forward ? redo : undo;
         if (from.Count == 0) return;
         (forward ? undo : redo).Add(draft!.Marks);
         selected = -1;
-        Modify(draft with { Marks = from[^1] });
+        var marks = from[^1];
         from.RemoveAt(from.Count - 1);
-        PaintMarks(draft.Marks);
+        SetMarks(marks, forward ? "rétablir" : "annuler");
     }
 
     void EditorKeys(KeyEventArgs e)
@@ -162,7 +190,7 @@ sealed partial class Workshop
             picture.Focus();
         }
         else if (ctrl && e.Key == Key.S) Save();
-        else if (!demo || Keyboard.FocusedElement is TextBox) return;
+        else if (textInput != null || Keyboard.FocusedElement is TextBox) return;
         else if (ctrl && e.Key is Key.Z or Key.Y) History(e.Key == Key.Y);
         else if (e.Key == Key.Delete && selected >= 0)
         {
@@ -180,49 +208,57 @@ sealed partial class Workshop
 
     void BeginText(Point anchor)
     {
-        pendingText = new("Texte", anchor, anchor, colorChoice, thickness);
-        var input = textInput = Input("Texte sur l’image");
-        input.FontWeight = pendingText.Weight;
-        input.Foreground = BrushOf(colorChoice);
+        var mark = selected >= 0 ? draft!.Marks[selected] : new Mark("Texte", anchor, anchor, colorChoice, thickness);
+        var input = textInput = Input("Texte sur l’image", mark.Text ?? "");
+        if (selected >= 0) PaintMarks(draft!.Marks);
+        input.FontWeight = mark.Weight;
+        input.FontSize = mark.FontSize;
+        TextOptions.SetTextFormattingMode(input, TextFormattingMode.Ideal);
+        input.Foreground = BrushOf(mark.Color);
         input.Background = Brushes.Transparent;
+        input.HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden;
         var frame = Field(input, 0);
         void Place()
         {
-            frame.MinWidth = Math.Min(96, picture.ActualWidth);
-            frame.MaxWidth = picture.ActualWidth;
-            input.FontSize = Math.Clamp(Mark.FontSize * picture.ActualWidth / ImageWidth, 14, 48);
-            Canvas.SetLeft(frame, Math.Clamp(anchor.X * picture.ActualWidth / ImageWidth - 10, 0,
-                Math.Max(0, picture.ActualWidth - frame.ActualWidth)));
-            Canvas.SetTop(frame, Math.Clamp(anchor.Y * picture.ActualHeight / ImageHeight - 7, 0,
-                Math.Max(0, picture.ActualHeight - frame.ActualHeight)));
+            pendingText = (mark with { Text = input.Text }).Inside(ImageWidth, ImageHeight);
+            // Les marges du champ entourent le texte, sans participer au calcul de son origine.
+            input.Width = Math.Min(ImageWidth, Math.Max(72, pendingText.Bounds.Width + 6));
+            Canvas.SetLeft(frame, pendingText.A.X - 12);
+            Canvas.SetTop(frame, pendingText.A.Y - 7);
         }
         Place();
-        frame.SizeChanged += (_, _) => Place();
-        var layer = textLayer;
-        layer.SizeChanged += Reposition;
-        void Reposition(object sender, SizeChangedEventArgs e) => Place();
-        frame.Unloaded += (_, _) => layer.SizeChanged -= Reposition;
+        input.TextChanged += (_, _) => Place();
         textLayer.Children.Add(frame);
         input.Focus();
+        input.SelectAll();
         input.LostKeyboardFocus += (_, e) =>
         {
             if (e.NewFocus is DependencyObject target && Window.GetWindow(target) == Main &&
-                System.Windows.Automation.AutomationProperties.GetName(target) != "Aide") FinishText();
+                System.Windows.Automation.AutomationProperties.GetName(target) is not
+                    ("Aide" or "Zoom avant" or "Zoom arrière" or "Adapter" or "Taille réelle (100 %)")) FinishText();
         };
     }
 
     void FinishText(bool cancel = false)
     {
         if (textInput == null) return;
-        var mark = pendingText! with { Text = textInput.Text };
+        var mark = pendingText!;
         textInput = null;
         pendingText = null;
         textLayer.Children.Clear();
-        if (cancel || string.IsNullOrWhiteSpace(mark.Text)) { CheckCancellation(); return; }
-        var bounds = mark.Bounds;
-        var at = new Point(Math.Max(0, Math.Min(mark.A.X, ImageWidth - bounds.Width)),
-            Math.Max(0, Math.Min(mark.A.Y, ImageHeight - bounds.Height)));
-        ChangeMarks([.. draft!.Marks, mark with { A = at, B = at }]);
+        if (cancel || string.IsNullOrWhiteSpace(mark.Text))
+        {
+            PaintMarks(draft!.Marks);
+            CheckCancellation();
+            return;
+        }
+        if (selected < 0) ChangeMarks([.. draft!.Marks, mark]);
+        else
+        {
+            var marks = draft!.Marks.ToArray();
+            marks[selected] = mark;
+            ChangeMarks(marks);
+        }
     }
 
     Sample? beforeGesture;
@@ -233,7 +269,7 @@ sealed partial class Workshop
     {
         bool ok = draft == beforeGesture && dirty == wasDirty && ImageShown() &&
             !picture.IsMouseCaptured && textInput == null;
-        log.Check("annotation", "abandon sans objet", ok ? "dessin intact" : "écart", ok,
+        log.Check("annotation", "abandon du geste", ok ? "dessin intact" : "écart", ok,
             "aperçu fermé", gestureStart, cancelled: true);
         if (!ok) Notify("Impossible de vérifier l’abandon du dessin.");
     }
@@ -247,19 +283,32 @@ sealed partial class Workshop
     void Gestures()
     {
         Point anchor = default;
+        int handle = -1;
         Point Position(MouseEventArgs e)
         {
             Point p = e.GetPosition(picture);
-            return new(Math.Clamp(p.X / picture.ActualWidth, 0, 1) * ImageWidth,
-                Math.Clamp(p.Y / picture.ActualHeight, 0, 1) * ImageHeight);
+            return new(Math.Clamp(p.X, 0, ImageWidth), Math.Clamp(p.Y, 0, ImageHeight));
+        }
+        int HandleAt(Point p)
+        {
+            if (selected < 0) return -1;
+            var handles = draft!.Marks[selected].Handles;
+            int closest = -1;
+            double radius = 7 / zoom;
+            for (int i = 0; i < handles.Length; i++)
+            {
+                double distance = (handles[i] - p).Length;
+                if (distance > radius) continue;
+                radius = distance;
+                closest = i;
+            }
+            return closest;
         }
         Mark[] Preview(Point p)
         {
             if (selected < 0) return [.. draft!.Marks, new(tool, anchor, p, colorChoice, thickness)];
-            // Le déplacement reste limité à la démonstration.
             var next = draft!.Marks.ToArray();
-            var m = next[selected];
-            next[selected] = m with { A = m.A + (p - anchor), B = m.B + (p - anchor) };
+            next[selected] = next[selected].Drag(handle, p - anchor, ImageWidth, ImageHeight);
             return next;
         }
         picture.Focusable = true;
@@ -275,12 +324,23 @@ sealed partial class Workshop
             anchor = Position(e);
             if (tool == "Sélection")
             {
-                double tolerance = 6 * ImageWidth / picture.ActualWidth;
-                int index = Array.FindLastIndex(draft!.Marks, m => m.Hit(anchor, tolerance));
-                if (index < 0) index = Array.FindLastIndex(draft.Marks, m =>
-                    m.Tool is "Rectangle" or "Ellipse" && m.Bounds.Contains(anchor));
-                SelectMark(index);
-                if (!demo || selected < 0) return;
+                handle = HandleAt(anchor);
+                if (handle < 0)
+                {
+                    // L’encre prime sur les intérieurs transparents, du premier plan au fond.
+                    int index = Array.FindLastIndex(draft!.Marks, m => m.Hit(anchor, 6 / zoom));
+                    if (index < 0) index = Array.FindLastIndex(draft.Marks, m =>
+                        m.Tool == "Rectangle" && m.Bounds.Contains(anchor) ||
+                        m.Tool == "Ellipse" && new EllipseGeometry(m.Bounds).FillContains(anchor));
+                    SelectMark(index);
+                }
+                if (selected < 0) return;
+                if (e.ClickCount == 2 && draft!.Marks[selected].Tool == "Texte")
+                {
+                    BeginText(anchor);
+                    e.Handled = true;
+                    return;
+                }
             }
             if (tool == "Texte") { BeginText(anchor); return; }
             picture.CaptureMouse();
@@ -288,6 +348,7 @@ sealed partial class Workshop
         picture.MouseMove += (_, e) =>
         {
             if (picture.IsMouseCaptured) PaintMarks(Preview(Position(e)));
+            else picture.Cursor = HandleAt(Position(e)) >= 0 ? Cursors.SizeAll : ToolCursor;
         };
         picture.LostMouseCapture += (_, _) => PaintMarks(draft!.Marks);
         picture.MouseRightButtonDown += (_, _) => { if (picture.IsMouseCaptured) CancelStroke(); };
@@ -296,10 +357,12 @@ sealed partial class Workshop
             if (!picture.IsMouseCaptured) return;
             Point end = Position(e);
             picture.ReleaseMouseCapture();
-            var delta = end - anchor;
-            if (selected < 0 && (delta.Length * picture.ActualWidth / ImageWidth < 3 ||
-                (tool is "Rectangle" or "Ellipse" && (delta.X == 0 || delta.Y == 0)))) return;
-            ChangeMarks(Preview(end));
+            if ((end - anchor).Length * zoom < 3) return;
+            var next = Preview(end);
+            var mark = next[selected < 0 ? next.Length - 1 : selected];
+            if (mark.Tool is "Rectangle" or "Ellipse" && (mark.A.X == mark.B.X || mark.A.Y == mark.B.Y)) return;
+            if (mark.Tool is "Ligne" or "Flèche" && mark.A == mark.B) return;
+            ChangeMarks(next);
         };
     }
 }

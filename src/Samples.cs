@@ -40,10 +40,10 @@ static class Samples
 
     static readonly DrawingGroup?[] scenes = new DrawingGroup[8];
 
-    internal static DrawingImage Picture(Sample item, int selected = -1)
+    internal static DrawingImage Picture(Sample item, int selected = -1, double scale = 1)
     {
         var scene = scenes[item.Variant] ??= Scene(item.Variant);
-        return Annotations.Compose(new DrawingImage(scene), item.Marks, selected);
+        return Annotations.Compose(new DrawingImage(scene), item.Marks, selected, scale);
     }
 
     static void Write(DrawingContext d, string text, double x, double y, double size, string color, bool centered = false,

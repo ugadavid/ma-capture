@@ -196,7 +196,9 @@ sealed partial class Workshop
 
     void Render()
     {
-        FinishText();
+        // Un changement de largeur peut reconstruire les colonnes pendant une saisie.
+        var field = textInput == null ? null : textLayer.Children[0];
+        if (field != null) textLayer.Children.Remove(field);
         page.Children.Clear();
         page.Background = BrushOf(editing ? "#f5f6fc" : "#f7f8fd");
         void Insert(UIElement item, Dock side)
@@ -207,6 +209,11 @@ sealed partial class Workshop
         Insert(Header(), Dock.Top);
         Insert(editing ? EditorFooter() : LibraryFooter(), Dock.Bottom);
         Insert(editing ? Editor() : Library(), Dock.Left);
+        if (field != null)
+        {
+            textLayer.Children.Add(field);
+            textInput?.Focus();
+        }
     }
 
     Border Header()

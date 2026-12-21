@@ -211,9 +211,11 @@ static class Recette
         Check(Has("14/11/2026 21:10"), "date du témoin");
         Click("Documentation");
         Click("Zoom avant");
-        Check(Has("120 %"), "zoom fictif");
+        Check(Has("101 %"), "agrandissement depuis la vue adaptée");
+        Click("Taille réelle (100 %)");
+        Check(Has("100 %"), "taille réelle");
         Click("Adapter");
-        Check(Has("100 %"), "retour au zoom initial");
+        Check(Has("81 %"), "retour au zoom initial");
         TestHelp();
         foreach (string choice in new[] { "Annuler", "Ne pas enregistrer", "Enregistrer" })
         {

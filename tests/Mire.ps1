@@ -2,7 +2,7 @@
 using namespace System.Windows.Automation
 using namespace System.Drawing
 using namespace System.Windows.Forms
-param([switch]$Demo, [switch]$Stockage, [switch]$Annotations, [switch]$Relance)
+param([switch]$Demo, [switch]$Stockage, [switch]$Annotations, [switch]$Relance, [switch]$Edition)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms,System.Drawing,UIAutomationClient,UIAutomationTypes
 Add-Type @'
@@ -13,9 +13,9 @@ public static class Pointer {
     [DllImport("user32")] public static extern void keybd_event(byte key,byte scan,int flags,int extra);
 }
 '@
-if ($Relance -and (!$Annotations -or $Demo)) { throw 'Relance exige -Annotations en mode normal' }
+if ($Relance -and ((!$Annotations -and !$Edition) -or $Demo)) { throw 'Relance exige -Annotations en mode normal' }
 if ($Stockage -and $Annotations) { throw 'Choisir une seule recette' }
-$mission = if ($Annotations) { 'mc004' } else { 'mc003' }
+$mission = if ($Edition) { 'mc005' } elseif ($Annotations) { 'mc004' } else { 'mc003' }
 $profileName = "codex-$mission"
 $dir = Join-Path $env:LOCALAPPDATA "McSkys\MaCapture\profil-$profileName\travail"
 $png = Join-Path $dir 'capture-en-cours.png'
@@ -185,7 +185,7 @@ $cursor = [Cursor]::Position
 try {
     $desk = New-Witness 0 0 $screen.Width $screen.Height '#1c3455' 'MC-002    /    ÉCRAN'
     $windows += $desk
-    $phrase = if ($Annotations) { 'Le café est prêt !' } else { 'A    /    RECTANGLE' }
+    $phrase = if ($Annotations -or $Edition) { 'Le café est prêt !' } else { 'A    /    RECTANGLE' }
     $left = New-Witness 110 192 540 330 '#08786d' $phrase
     $windows += $left
     $right = New-Witness 740 216 460 380 '#60429e' 'B    /    FENÊTRE'
@@ -199,7 +199,9 @@ try {
     Assert-Test (Compare-Bitmap $visible $pattern) 'bureau entièrement fictif'
     $visible.Dispose()
     Start-TestApp
-    if ($Relance) {
+    if ($Edition -and !$Demo) {
+        . "$PSScriptRoot\Edition.ps1"
+    } elseif ($Relance) {
         Press-Control 'Bibliothèque'
         $title = (Get-Content "$out\initial.json" -Raw | ConvertFrom-Json).titre
         Press-Control "Ouvrir $title"
@@ -245,7 +247,7 @@ try {
         Test-Mark 70 $true
         Save-Proof 'modifie'
         Send-TestKey 90 -Ctrl
-        Test-Mark 0 $true
+        Test-Mark 0 $false
         Invoke-Click $x $y
         Invoke-Click $x $y 19 23 -Return
         Send-TestKey 89 -Ctrl
