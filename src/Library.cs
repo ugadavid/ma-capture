@@ -212,6 +212,7 @@ sealed partial class Workshop
             if (!ok) Notify("Favori modifié en mémoire. Affichage à vérifier.");
         }, 30, 28);
         button.ToolTip = StarText(item);
+        if (!demo) button.IsEnabled = false;
         return button;
     }
 
@@ -225,7 +226,13 @@ sealed partial class Workshop
         return chip;
     }
 
-    void Open(Sample item) { Load(item); Navigate(true); }
+    void Open(Sample item) { if (LoadRecord(item)) Navigate(true); }
+
+    Image Preview(Sample item) => new()
+    {
+        Source = demo ? Samples.Picture(item) : item.Preview,
+        Stretch = demo ? System.Windows.Media.Stretch.Fill : System.Windows.Media.Stretch.Uniform
+    };
 
     Button OpenButton(Sample item, UIElement content)
     {
@@ -238,7 +245,7 @@ sealed partial class Workshop
 
     Border Card(Sample item)
     {
-        var preview = new Image { Source = Samples.Picture(item), Stretch = System.Windows.Media.Stretch.Fill };
+        var preview = Preview(item);
         var open = OpenButton(item, preview);
         open.Height = 85;
         open.SizeChanged += (_, _) =>
@@ -280,7 +287,7 @@ sealed partial class Workshop
             grid.Background = BrushOf("#f6f5fb");
             return grid;
         }
-        var preview = Size(Box(new Image { Source = Samples.Picture(item), Stretch = System.Windows.Media.Stretch.Fill }, White, 5, Edge), 67, 43);
+        var preview = Size(Box(Preview(item), White, 5, Edge), 67, 43);
         var title = Label(item.Title, 11, "#2e3a54", Bold);
         Cell(OpenButton(item, preview), 0);
         Cell(OpenButton(item, title), 1);
@@ -290,12 +297,13 @@ sealed partial class Workshop
         foreach (string t in item.Keywords.Take(3)) tags.Children.Add(Chip(t).Pad(0, 0, 4));
         Cell(tags, 3);
         Cell(Label(item.Date.ToString("dd/MM/yyyy HH:mm"), 11), 4);
-        Cell(Label("800 × 500", 11), 5);
-        Cell(Label("Démo", 11, "#7d879b"), 6);
+        Cell(Label(demo ? "800 × 500" : "—", 11), 5);
+        Cell(Label(demo ? "Démo" : "—", 11, "#7d879b"), 6);
         var star = Star(item);
         Cell(star, 7);
         Button menu = null!;
         menu = IconButton(Symbol.More, "Actions", () => Menu(menu, [("Ouvrir", () => Open(item)), ("Supprimer", () => Delete(item))]), 30, "#75809a");
+        Available(menu, demo);
         Cell(menu, 8);
         var row = Size(Box(grid, White, 0, "#eceef5"), 0, 58);
         row.Tag = new Entry(item.Id, title, star);

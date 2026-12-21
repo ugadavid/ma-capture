@@ -10,7 +10,7 @@ sealed partial class Workshop
     TextBlock status = null!, zoomLabel = null!;
     Image picture = null!;
     string DraftTitle => draft == null ? "Aucune capture en cours" : draft.Title == "" ? "Capture sans titre" : draft.Title;
-    string State => draft == null ? "Aucune capture en cours" : !dirty ? "Capture enregistrée" :
+    string State => draft == null ? "Aucune capture en cours" : cleanupPending ? "Enregistrée · nettoyage à réessayer" : !dirty ? "Capture enregistrée" :
         draft.Id == 0 ? "Capture non enregistrée" : "Modifications non enregistrées";
 
     static void Available(Control control, bool active)
@@ -23,6 +23,8 @@ sealed partial class Workshop
 
     void Load(Sample? item)
     {
+        protectTimer.Stop();
+        cleanupPending = false;
         draft = item;
         dirty = item?.Id == 0;
         selected = -1;
@@ -45,13 +47,20 @@ sealed partial class Workshop
     {
         draft = changed;
         dirty = true;
+        cleanupPending = false;
         status.Text = State;
         heading.Text = DraftTitle;
+        if (!demo)
+        {
+            protectTimer.Stop();
+            protectTimer.Start();
+        }
     }
 
     bool Save()
     {
-        if (!demo || draft == null) return false;
+        if (draft == null) return false;
+        if (!demo) return SaveArchive();
         long start = Stopwatch.GetTimestamp();
         var copy = draft.Id == 0 ? draft with { Id = nextId++ } : draft;
         int index = records.FindIndex(x => x.Id == copy.Id);
@@ -94,7 +103,7 @@ sealed partial class Workshop
             if (primary) row.Children.Add(Label(" (Ctrl + S)", 10, color, Semi));
             if (symbol == Symbol.Export) row.Children.Add(Label("⌄", 17, color).Pad(8));
             var b = Btn(name, row, click, w, 40, primary ? "#f1eaff" : White, primary ? "#9c76f1" : "#d5dbeb", 11);
-            Available(b, draft != null && demo);
+            Available(b, draft != null && (demo || symbol == Symbol.Save));
             return b;
         }
         void Simulate() => Notify("Démonstration · aucun fichier créé, aucune image copiée.");
@@ -254,9 +263,8 @@ sealed partial class Workshop
         Detail("Dimensions", Dimensions);
         Detail("Source", demo ? "Capture simulée" : source);
         Detail("Calques", demo ? "Image + annotations" : "Image originale");
-        var note = Label(draft == null ? "Aucune capture en cours" : demo ?
-            "L’image originale reste intacte. La bibliothèque conserve uniquement les captures enregistrées." :
-            "Le PNG seul est protégé. Le titre reste en mémoire. L’archivage est indisponible.", 12, "#718099");
+        var note = Label(draft == null ? "Aucune capture en cours" :
+            "L’image originale reste intacte. La bibliothèque conserve uniquement les captures enregistrées.", 12, "#718099");
         note.TextWrapping = TextWrapping.Wrap;
         details.Children.Add(note.Pad(0, 20));
         var tabs = new UniformGrid { Rows = 1 };

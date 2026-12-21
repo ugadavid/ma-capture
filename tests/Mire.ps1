@@ -2,7 +2,7 @@
 using namespace System.Windows.Automation
 using namespace System.Drawing
 using namespace System.Windows.Forms
-param([switch]$Demo)
+param([switch]$Demo, [switch]$Stockage)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms,System.Drawing,UIAutomationClient,UIAutomationTypes
 Add-Type @'
@@ -13,13 +13,15 @@ public static class Pointer {
     [DllImport("user32")] public static extern void keybd_event(byte key,byte scan,int flags,int extra);
 }
 '@
-$dir = Join-Path $env:LOCALAPPDATA 'McSkys\MaCapture\profil-codex-mc002\travail'
+$profileName = 'codex-mc003'
+$dir = Join-Path $env:LOCALAPPDATA "McSkys\MaCapture\profil-$profileName\travail"
 $png = Join-Path $dir 'capture-en-cours.png'
+$json = [IO.Path]::ChangeExtension($png,'json')
 $mode = if ($Demo) { 'demo' } else { 'normal' }
-$logs = Join-Path $env:LOCALAPPDATA "McSkys\Logs\MaCapture\profil-codex-mc002\$mode"
-$out = (New-Item -ItemType Directory -Force tests/obj/mc002).FullName
+$logs = Join-Path $env:LOCALAPPDATA "McSkys\Logs\MaCapture\profil-$profileName\$mode"
+$out = (New-Item -ItemType Directory -Force tests/obj/mc003).FullName
 $screen = [Screen]::PrimaryScreen.Bounds
-if ((Get-Process MaCapture -ErrorAction SilentlyContinue) -or (Test-Path $png)) { throw 'Instance ou PNG déjà présent' }
+if ((Get-Process MaCapture -ErrorAction SilentlyContinue) -or (Test-Path $png) -or (Test-Path $json)) { throw 'Instance ou travail déjà présent' }
 function Wait-Paint([int]$ms=220) {
     $clock = [Diagnostics.Stopwatch]::StartNew()
     do { [Application]::DoEvents(); Start-Sleep -Milliseconds 15 } while ($clock.ElapsedMilliseconds -lt $ms)
@@ -37,7 +39,7 @@ function Find-Control($name) {
     if ($win) { $win.FindFirst([TreeScope]::Descendants,[PropertyCondition]::new([AutomationElement]::NameProperty,$name)) }
 }
 function Start-TestApp {
-    $script:process = & .\MaCapture.ps1 -Profil codex-mc002 -Demo:$Demo
+    $script:process = & .\MaCapture.ps1 -Profil $profileName -Demo:$Demo
     Wait-Paint 1200
     Assert-Test (!$process.HasExited -and (Get-AppWindow)) "processus $($process.Id)"
     Send-TestKey 112
@@ -144,7 +146,7 @@ function Confirm-Image($mode,$area,$name) {
         Assert-Test ($result.Size -eq $area.Size) "$name $($result.Width) × $($result.Height)"
         Assert-Test (Compare-Bitmap $result $expected) 'tous les pixels de la mire, bords inclus'
     } finally { $expected.Dispose(); $result.Dispose() }
-    Assert-Test ((Find-Control 'Titre') -and !(Find-Control 'Enregistrer').Current.IsEnabled) 'titre présent, archivage indisponible'
+    Assert-Test ((Find-Control 'Titre') -and (Find-Control 'Enregistrer').Current.IsEnabled -and (Test-Path $json)) 'titre, JSON et archivage disponibles'
     Confirm-Log "capture $mode" success
     Save-Proof $name
     # Zone utile G-03, 1198 × 726 à 96 DPI. Vérification indépendante du bitmap affiché.
@@ -189,7 +191,9 @@ try {
     Assert-Test (Compare-Bitmap $visible $pattern) 'bureau entièrement fictif'
     $visible.Dispose()
     Start-TestApp
-    if ($Demo) {
+    if ($Stockage) {
+        . "$PSScriptRoot\Stockage.ps1"
+    } elseif ($Demo) {
         Press-Control 'Bibliothèque'
         Press-Control 'Ouvrir Mon Bureau — Commandes'
         Press-Control 'Sélection'
@@ -254,8 +258,8 @@ try {
         Press-Control 'Titre'
         Send-TestKey 65 -Ctrl
         Send-TestKey 70
-        Send-TestKey 83 -Ctrl
-        Assert-Test (Find-Control 'f') 'titre modifié, Ctrl+S sans archivage'
+        Wait-Paint 500
+        Assert-Test ((Find-Control 'f') -and (Get-Content $json -Raw | ConvertFrom-Json).titre -eq 'f') 'titre modifié et protégé'
         Press-Control 'Bibliothèque'
         Save-Proof 'refus'
         Press-Control 'Annuler'
@@ -310,7 +314,7 @@ try {
         Exit-Editor
     }
     Press-Control 'Fermer'
-    Assert-Test ($process.WaitForExit(2500) -and !(Test-Path $png)) 'fermeture sans résidu'
+    Assert-Test ($process.WaitForExit(2500) -and !(Test-Path $png) -and !(Test-Path $json)) 'fermeture sans résidu'
 } finally {
     if ($process -and !$process.HasExited) { $process.Kill(); $process.WaitForExit() }
     foreach ($form in $windows) { $form.Close(); $form.Dispose() }

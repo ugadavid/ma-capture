@@ -16,23 +16,6 @@ sealed partial class Workshop
         if (demo || !Resume(start)) ShowBar(start);
     }
 
-    bool Resume(long start)
-    {
-        try
-        {
-            var pending = WorkingPng.Open(log.WorkPath);
-            if (pending == null) return false;
-            OpenImage(pending, File.GetLastWriteTime(log.WorkPath), "PNG provisoire", start);
-            ConfirmDiscard(() => ShowBar(Stopwatch.GetTimestamp()), true);
-        }
-        catch (Exception ex)
-        {
-            log.Check("reprise", "PNG lisible", "lecture impossible", false, "contrôle demandé", start, cause: ex);
-            CaptureError("Impossible de lire le PNG provisoire. Aucune nouvelle prise ne peut le remplacer.");
-        }
-        return true;
-    }
-
     void Capture(int mode)
     {
         long start = Stopwatch.GetTimestamp();
@@ -79,19 +62,25 @@ sealed partial class Workshop
                 start = Stopwatch.GetTimestamp();
                 continue;
             }
-            OpenImage(png, date, Modes[mode], start);
+            work.HasPng = true;
+            OpenImage(png, NewRecord(date), Modes[mode], start, fresh: true);
             return;
         }
     }
 
-    void OpenImage(WorkingPng png, DateTime date, string name, long start)
+    static Sample NewRecord(DateTime date) =>
+        new(0, $"Capture {date:yyyy-MM-dd HH-mm-ss}", date, "", "", "", "", false, 0, []);
+
+    void OpenImage(WorkingPng png, Sample item, string name, long start, bool fresh = false)
     {
         original = png;
         source = name;
-        Load(new Sample(0, $"Capture {date:yyyy-MM-dd HH-mm-ss}", date, "", "", "", "", false, 0, []));
+        Load(item);
+        dirty = true;
         Navigate(true);
+        if (fresh) ProtectDraft();
         bool shown = Main.IsVisible && !Bar.IsVisible && picture.IsVisible && picture.Source == png.Image &&
-            titleField.IsVisible && titleField.Text == draft!.Title && dirty && png.Unchanged(log.WorkPath);
+            titleField.IsVisible && titleField.Text == draft!.Title && dirty && work.Intact(png);
         log.Check("capture " + name, "original protégé dans l’éditeur", shown ? "PNG relu, image affichée" : "écart",
             shown, "PNG décodé", start);
         if (!shown) Notify("Impossible de vérifier l’image dans l’éditeur. Contrôle le PNG provisoire.");
@@ -122,34 +111,40 @@ sealed partial class Workshop
     void ConfirmDiscard(Action next, bool recovered = false)
     {
         var png = original!;
-        var before = draft;
-        Dialog(recovered ? "Capture retrouvée" : "Capture non enregistrée",
-            recovered ? "Annuler garde le PNG ouvert. L’archivage est indisponible." :
-                "Ne pas enregistrer supprime le PNG et le titre en cours.", null,
-            ("Enregistrer", null, true),
+        var before = draft!;
+        if (protectTimer.IsEnabled) ProtectDraft();
+        Dialog(recovered ? "Capture retrouvée" : "Modifications non enregistrées",
+            cleanupPending ? "La capture est enregistrée. Réessaie le nettoyage avant de poursuivre." :
+            "Souhaites-tu enregistrer la capture avant de poursuivre ?", null,
+            ("Enregistrer", () => { if (Save()) next(); }, true),
             ("Ne pas enregistrer", () =>
             {
                 long start = Stopwatch.GetTimestamp();
-                try { png.Discard(log.WorkPath); }
+                try
+                {
+                    if (cleanupPending) archive.Verify(before, png.Bytes);
+                    work.Clear(png);
+                }
                 catch (Exception ex)
                 {
-                    log.Check("abandon", "PNG retiré", "suppression non confirmée", false, "abandon demandé", start, cause: ex);
-                    Notify("Abandon impossible. Vérifie le fichier provisoire. L’éditeur reste ouvert.");
+                    log.Check("abandon", "provisoire retiré", "suppression non confirmée", false, "abandon demandé", start, cause: ex);
+                    Notify("Abandon impossible. Vérifie le dossier de travail. L’éditeur reste ouvert.");
                     return;
                 }
                 original = null;
+                source = "";
                 Load(null);
-                log.Check("abandon", "PNG retiré", "absence vérifiée", true, "PNG supprimé", start);
+                log.Check("abandon", "provisoire retiré", "absence vérifiée", true, "nettoyage vérifié", start);
                 next();
             }, false),
             ("Annuler", () =>
             {
                 long start = Stopwatch.GetTimestamp();
-                bool ok = Main.IsVisible && editing && draft == before && dirty && titleField.Text == before!.Title &&
-                    picture.Source == png.Image && png.Unchanged(log.WorkPath);
-                log.Check("annulation navigation", "éditeur et PNG intacts", ok ? "travail conservé" : "écart",
+                bool ok = Main.IsVisible && editing && draft == before && dirty && titleField.Text == before.Title &&
+                    picture.Source == png.Image && work.Intact(png);
+                log.Check("annulation navigation", "éditeur et travail intacts", ok ? "travail conservé" : "écart",
                     ok, "dialogue fermé", start, cancelled: true);
-                if (!ok) Notify("Le PNG ou le brouillon n’a pas pu être vérifié.");
+                if (!ok) Notify("L’image ou le brouillon n’a pas pu être vérifié.");
             }, false));
     }
 }

@@ -2,10 +2,13 @@ using System.Globalization;
 
 namespace MaCapture;
 
-// Jeu éphémère et illustrations de la maquette. Les fiches sont remplacées, jamais modifiées en place.
+// Les fiches sont remplacées, jamais modifiées en place. Seule la démo utilise Variant.
 record Sample(int Id, string Title, DateTime Date, string Category, string Tags, string Description,
     string Comment, bool Favorite, int Variant, Mark[] Marks)
 {
+    internal long? ImageId { get; init; }
+    internal byte[]? Thumbnail { get; init; }
+    internal ImageSource? Preview { get; init; }
     internal string[] Keywords => Tags.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 }
 

@@ -8,6 +8,9 @@ sealed partial class Workshop
     internal readonly Window Bar, Main;
     readonly bool demo;
     readonly Journal log;
+    readonly Archive archive;
+    readonly WorkFiles work;
+    readonly DispatcherTimer protectTimer = new() { Interval = TimeSpan.FromMilliseconds(350) };
     readonly Grid root = new();
     readonly DockPanel page = new();
     TextBlock heading = null!;
@@ -22,6 +25,9 @@ sealed partial class Workshop
     {
         this.demo = demo;
         this.log = log;
+        archive = new(log.DataPath);
+        work = new(log.WorkPath);
+        protectTimer.Tick += (_, _) => ProtectDraft();
         if (demo) records = Samples.Seed();
         string title = demo ? "Ma Capture · Démonstration" : "Ma Capture";
         var area = SystemParameters.WorkArea;
@@ -101,6 +107,7 @@ sealed partial class Workshop
 
     internal void ShowBar(long start)
     {
+        if (!demo) { Load(null); original = null; source = ""; }
         editing = false;
         Bar.Show();
         Main.Hide();
@@ -132,7 +139,10 @@ sealed partial class Workshop
             var button = Btn(labels[i], Stack(Icon((Symbol)((int)Symbol.Full + i), 21, color), caption.Pad(0, 4)),
                 () =>
                 {
-                    if (index == 3) Navigate(false);
+                    if (index == 3)
+                    {
+                        if (demo || !Resume(Stopwatch.GetTimestamp())) Navigate(false);
+                    }
                     else if (demo) NewSample(index);
                     else Capture(index);
                 }, widths[i], 50, White, active ? "#7ab2f5" : "#d9e1ec", 11);
@@ -168,16 +178,17 @@ sealed partial class Workshop
         Leave(() =>
         {
             var start = Stopwatch.GetTimestamp();
+            if (editor && draft == null && records.Count > 0 && !LoadRecord(records[0])) return;
             editing = editor;
             FitHeight(editor ? 726 : list && Matches().Length == 10 ? 861 : 730);
-            if (editor && draft == null && records.Count > 0) Load(records[0]);
             toast.Visibility = Visibility.Collapsed;
             Render();
             Main.Show();
             Bar.Hide();
             Main.Activate();
             Main.UpdateLayout();
-            bool visible = Main.IsVisible && !Bar.IsVisible && (editor ? titleField.IsVisible && titleField.Text == (draft?.Title ?? "") : Displayed(list, Matches()));
+            bool visible = Main.IsVisible && !Bar.IsVisible && (editor ? titleField.IsVisible && titleField.Text == (draft?.Title ?? "") &&
+                (demo || draft == null || (picture.IsVisible && picture.Source == original!.Image)) : Displayed(list, Matches()));
             log.Check("navigation", editor ? "éditeur" : "bibliothèque", visible ? (editor ? "éditeur visible" : "bibliothèque visible") : "vue absente",
                 visible, "contenu installé", start);
         });

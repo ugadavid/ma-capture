@@ -4,7 +4,7 @@
     <UseWPF>true</UseWPF>
     <OutputType>Exe</OutputType>
     <ImplicitUsings>enable</ImplicitUsings>
-    <RestoreSources>$(MSBuildProjectDirectory)</RestoreSources>
+    <RestoreSources>https://api.nuget.org/v3/index.json</RestoreSources>
   </PropertyGroup>
   <ItemGroup><ProjectReference Include="../src/MaCapture.csproj"/></ItemGroup>
 </Project>

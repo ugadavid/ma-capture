@@ -5,12 +5,19 @@ namespace MaCapture;
 
 sealed record WorkingPng(byte[] Bytes, BitmapSource Image)
 {
+    internal string Digest { get; } = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Bytes));
+
     internal static WorkingPng? Open(string path, BitmapSource? expected = null)
     {
         byte[] bytes;
         try { bytes = File.ReadAllBytes(path); }
         catch (FileNotFoundException) when (expected == null) { return null; }
         catch (DirectoryNotFoundException) when (expected == null) { return null; }
+        return Decode(bytes, expected);
+    }
+
+    internal static WorkingPng Decode(byte[] bytes, BitmapSource? expected = null)
+    {
         using var stream = new MemoryStream(bytes, false);
         var decoder = new PngBitmapDecoder(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
         var image = new FormatConvertedBitmap(decoder.Frames.Single(), PixelFormats.Bgr24, null, 0);
@@ -29,6 +36,16 @@ sealed record WorkingPng(byte[] Bytes, BitmapSource Image)
             if (!actual.AsSpan().SequenceEqual(original)) throw new InvalidDataException();
         }
         return new(bytes, image);
+    }
+
+    internal byte[] Thumbnail()
+    {
+        double scale = Math.Min(1, 320d / Math.Max(Image.PixelWidth, Image.PixelHeight));
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(new TransformedBitmap(Image, new ScaleTransform(scale, scale))));
+        using var buffer = new MemoryStream();
+        encoder.Save(buffer);
+        return buffer.ToArray();
     }
 
     internal static WorkingPng Protect(string path, BitmapSource original)

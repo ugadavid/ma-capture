@@ -99,10 +99,9 @@ sealed partial class Workshop
 
     void EditorKeys(KeyEventArgs e)
     {
-        if (!demo) return;
         bool ctrl = Keyboard.Modifiers == ModifierKeys.Control;
         if (ctrl && e.Key == Key.S) Save();
-        else if (Keyboard.FocusedElement is TextBox) return;
+        else if (!demo || Keyboard.FocusedElement is TextBox) return;
         else if (ctrl && e.Key is Key.Z or Key.Y) History(e.Key == Key.Y);
         else if (e.Key == Key.Delete && selected >= 0)
         {
