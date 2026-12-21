@@ -129,8 +129,11 @@ sealed partial class Workshop
                     Paragraph("Supprimer dans Édition ou Actions (…) en Mosaïque ou en Liste demande confirmation avant de retirer définitivement une seule fiche et son image. Les tags et les catégories restent disponibles. Pour une prise jamais enregistrée, choisis Ne pas enregistrer pour l’abandonner.");
                     Paragraph("La fiche et les annotations validées sont protégés après une courte pause. À la reprise, Annuler garde le travail ouvert. Ne pas enregistrer abandonne le brouillon. Si le nettoyage échoue après validation, réessaie Enregistrer. Au démarrage, Ma Capture contrôle les références et retire les fiches ou images isolées après avoir identifié le travail en cours.");
                     Paragraph("Enregistrer valide la capture retrouvée. Si une écriture a été interrompue, vérifie le contenu proposé. Si une base est indisponible, rétablis son accès puis réessaie depuis le bandeau.");
-                    Paragraph("Avec -Demo, ouvre une vignette ou un titre, essaie les outils et modifie la fiche. Enregistrer garde cet exemple en mémoire jusqu’à la fermeture. La relance réinitialise les dix exemples.");
-                    Paragraph("La démo ne capture jamais le bureau et simule les sorties d’image. Le diagnostic local est actif.");
+                    if (demo)
+                    {
+                        Paragraph("En démonstration, Enregistrer garde les exemples en mémoire jusqu’à la fermeture. La relance réinitialise les dix exemples.");
+                        Paragraph("La démo ne capture jamais le bureau et simule les sorties d’image. Le diagnostic local est actif.");
+                    }
                     break;
                 case 1:
                     Paragraph(shortcutStatus + (registered
@@ -147,6 +150,8 @@ sealed partial class Workshop
                     break;
                 case 2:
                     Paragraph($"Ma Capture · {Journal.Version}\nMode {log.Mode}\nConstruction du {Journal.Built} UTC\nRévision Git des sources\n{Journal.Revision}");
+                    Paragraph("Alpha privée · données de test jetables. Ferme Ma Capture avant de relancer l’assistant ou de désinstaller. Le choix du raccourci Bureau est mémorisé. Le lancement est proposé à chaque fin d’installation interactive.");
+                    Paragraph("La désinstallation laisse les données locales et les journaux dans ton profil Windows. L’édition installée inclut .NET et WPF. Consulte Notice.txt et le dossier Licences à côté de MaCapture.exe pour les composants et Inno Setup.");
                     break;
                 case 3:
                     Paragraph("La sauvegarde manuelle utilise les copies SQLite et la compression ZIP de .NET. Les empreintes des deux bases sont dans le commentaire de l’archive.");
