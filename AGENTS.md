@@ -24,10 +24,10 @@ Conséquences obligatoires :
 
 ## 2. Versionnement volontairement lent — baby steps
 
-- La première version applicative initiale s'appelle **`alpha-0.1.0`** ; ensuite, conserver la série **`alpha-0.1.1`, `alpha-0.1.2`, …, `alpha-0.1.n`** aussi longtemps que David le souhaite.
-- **Une nouvelle mission n'impose pas une nouvelle version.** Incrémenter uniquement la dernière composante lorsqu'une étape applicative publiable le justifie ; un commit documentaire, un ajustement interne ou un rapport ne provoque pas automatiquement un incrément.
-- **Jamais de promotion automatique** en `alpha-0.2.0`, bêta, `1.0.0` ou autre palier. Seul David peut décider d'un changement de niveau.
-- Maintenir **une source canonique unique** pour la version applicative lorsque le code correspondant existe ; les affichages et artefacts de build utilisent cette source. Ne pas dupliquer manuellement la version partout.
+- **Décision de David du 21 décembre 2026.** La première version de Ma Capture est **`alpha-0.1.1.0`**. Sa version numérique Windows est **`0.1.1.0`**.
+- Conserver le format **`alpha-0.1.x.y`**. Le troisième nombre indique le jalon, le quatrième sa révision. MC-001 ouvre le jalon 1 à la révision 0.
+- **Une nouvelle mission n’impose pas une nouvelle version.** Avant chaque mission, vérifier la dernière version et préciser la cible si une nouvelle version est prévue. Aucun incrément automatique pour un commit documentaire, un ajustement interne ou un rapport. Seul David décide du passage à un autre palier.
+- Définir le canal et les quatre nombres une seule fois dans le projet. En dériver le libellé complet et la valeur numérique Windows, sans suffixe supplémentaire. Vérifier la concordance entre l’aide, les propriétés de l’exécutable, le diagnostic, le rapport et, lors des livraisons, l’installateur, le manifeste et la notice.
 - La version du **prototype HTML de référence**, s'il en existe une dans son historique, **n'est pas** une version de l'application Windows.
 
 ## 3. Philosophie : petite application, pas une centrale nucléaire

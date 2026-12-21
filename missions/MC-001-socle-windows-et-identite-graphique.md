@@ -6,7 +6,7 @@ Préparée le 15 novembre 2026, actualisée le 21 décembre 2026. **Prête à tr
 | Repère | Décision |
 | --- | --- |
 | Dépôt et branche | `ugadavid/ma-capture` · `main` · vérifier `origin/main` |
-| Version cible | **`alpha-0.1.0`** conformément au § 2 d’AGENTS.md · valeur numérique Windows dérivée **`0.1.0.0`** |
+| Version cible | **`alpha-0.1.1.0`** conformément au § 2 d’AGENTS.md · valeur numérique Windows dérivée **`0.1.1.0`** |
 | Résultat attendu | Une application Windows locale à instance unique. David peut essayer le parcours normal et retrouver les six états de référence en démonstration. |
 | Point d’arrêt | Recette sur la VM, rapport publié et retour à David. Aucune intervention sur Zenith Ice (ZI). MC-002 attend une décision distincte. |
 
