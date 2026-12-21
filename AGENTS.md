@@ -1,7 +1,7 @@
 # AGENTS.md — Règles permanentes de Ma Capture
 
 **Portée :** tout le dépôt `ugadavid/ma-capture`, toutes les missions de développement Codex et **leur préparation par ChatGPT**.  
-**État de référence :** conception V0 terminée, développement non lancé au 15 novembre 2026.  
+**État de référence :** MC-001 validée par David le 21 décembre 2026. [Campagne MC-002 à MC-014](missions/README.md) préparée pour Dot.  
 **À lire avant toute mission.** Une instruction de mission précise le travail du jour ; elle ne supprime pas les règles permanentes ci-dessous sans décision explicite de David.
 
 ## 1. RÈGLE PRIORITAIRE — Alpha expérimentale : données jetables, ZÉRO migration
@@ -58,6 +58,14 @@ Pour connaître le **découpage prévisionnel**, consulter `docs/planification/f
 
 Seul David arbitre le périmètre produit, les changements majeurs de solution, une promotion de version et **le passage à des données non jetables**. Les choix techniques locaux compatibles avec la mission sont délégués à Codex.
 
+### Pilotage de MC-002 à MC-014
+
+Le [mandat de campagne](missions/README.md) prend effet lorsque David transmet son feu vert global à Dot. Il couvre les treize fiches, leurs cibles alpha et les corrections directement nécessaires. La publication des fiches ne démarre aucun travail.
+
+- **Dot** confie une seule mission à la fois, vérifie le résultat sur CODEX_VM, commande les corrections ciblées, publie sa propre recette et donne le GO intermédiaire avant de lancer la suite. Aucune recette intermédiaire n’est demandée à David.
+- **Codex** réalise la tâche confiée, publie ses livrables et son rapport même en cas d’échec, vérifie le SHA distant et s’arrête. Dot reprend la main.
+- **David** garde les arbitrages structurants, le choix des visuels de l’installateur, l’acceptation personnelle, le transfert et l’installation sur ZI. Le statut des données de développement reste inchangé.
+
 ## 5. Vérifications avant et pendant une mission
 
 1. Identifier le dépôt et la branche ; inspecter `git status` et les modifications préexistantes. **Ne rien effacer pour obtenir artificiellement un dépôt propre.**
@@ -84,7 +92,7 @@ Pour le détail, **ne pas recopier ou remplacer les spécifications** : suivre l
 - Consigner les décisions durables dans les documents canoniques ; produire un rapport **proportionné** lorsqu'une mission significative mérite une trace, avec résultats réellement observés, limites et actions restantes.
 - Avant clôture : vérifier le diff, les changements préexistants, les tests effectués et l'état Git. **Jamais de push forcé, jamais de réécriture d'historique, jamais d'écrasement du travail concurrent.**
 - Une publication sur `origin/main` doit être **autorisée par la mission/protocole effectivement adopté**. Si autorisée, publier et vérifier le SHA distant, y compris en cas de résultat partiel ou négatif utile.
-- Après restitution, **s'arrêter** : ne pas démarrer spontanément la mission suivante.
+- Après restitution, **Codex s’arrête**. Pendant la campagne, Dot prend la décision de passage après sa recette indépendante, conformément au mandat de la section 4.
 
 ## 8. Règle spéciale pour la rédaction des missions par ChatGPT
 

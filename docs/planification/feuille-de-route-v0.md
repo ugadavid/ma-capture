@@ -3,14 +3,14 @@
 | Propriété | Valeur |
 |---|---|
 | Projet | **Ma Capture** |
-| Nature | **Planification** ; ni cahier des charges supplémentaire ni ordre de développement |
-| Version | **0.1** |
-| Date | **15 novembre 2026** |
-| Statut | **Feuille de route prévisionnelle** ; MC-001 est rédigée pour relecture, aucune mission lancée |
+| Nature | **Planification** de la V0 personnelle |
+| Révision du plan | **0.2** |
+| Mise à jour | **21 décembre 2026** |
+| Statut | **MC-001 validée par David** · [MC-002 à MC-014 rédigées pour Dot](../../missions/README.md) |
 | Horizon | Première version utilisable localement sous Windows (**V0**) |
 | Références | [Conception 001–005](../conception/005-exigences-et-criteres-de-validation.md) · [guide graphique](../graphisme/guide-des-ecrans-ma-capture.md) · [prototype HTML](../graphisme/ma-capture-prototype.html) |
 
-> **Important :** les identifiants **MC-001 à MC-014** décrivent **des lots prévisionnels**, pas des commandes à transmettre tels quels à Codex. Chaque mission sera rédigée et validée séparément, immédiatement avant son lancement. Les missions correctives ou exploratoires pourront s'intercaler **sans reprendre artificiellement toute la numérotation**.
+> **Pilotage.** Le [mandat de Dot](../../missions/README.md) et les fiches liées précisent chaque lot. Un seul feu vert de David active la campagne. Chaque tâche Codex s’arrête après publication. Dot effectue ensuite sa propre recette, fait corriger les écarts et décide de l’enchaînement. Les correctifs gardent un identifiant distinct.
 
 ## 1. Objectifs et méthode
 
@@ -20,7 +20,7 @@ La feuille de route vise à limiter les régressions et les réécritures :
 
 - **Une mission = un résultat observable et vérifiable**, avec une taille raisonnable.
 - **Ne jamais lancer simultanément toutes les missions** ni les considérer comme acceptées à l'avance.
-- **Recette humaine réelle sur Windows**, surtout pour les interfaces et la prise de vue. Les tests automatisés complètent cette recette ; ils ne la remplacent pas.
+- **Recette interactive sur Windows** par Dot à chaque étape, avec inspection visuelle. David assure la recette personnelle finale.
 - **Réutilisation des briques partagées** : identité visuelle, logo, composants graphiques, navigation, modales, accès aux deux bases, rendu des annotations.
 - **Pas de nouveau périmètre implicite** sous prétexte qu'un élément apparaît dans le HTML de démonstration ou sur un PNG.
 - **Aucune durée, date de livraison ou quantité arbitraire de tests fixée ici**. La séquence évoluera si la recette révèle un besoin de correction ou une dépendance réelle.
@@ -37,29 +37,29 @@ La feuille de route vise à limiter les régressions et les réécritures :
 
 | Mission | Objet | Condition principale d'entrée | Résultat attendu / recette majeure |
 |---|---|---|---|
-| **MC-001** | Socle Windows et identité graphique | Références 001–005 + HTML/PNG validées | Application native lançable ; splash, bandeau et structure des espaces reproduits |
-| **MC-002** | Capture réelle | Socle UI disponible | Zone, fenêtre et plein écran capturés ; bandeau absent de l'image ; passage à l'éditeur |
-| **MC-003** | Stockage initial et enregistrement | Capture fonctionnelle | Deux bases, provisoire, BLOB+SHA, fiche initiale ; réouverture après redémarrage |
-| **MC-004** | Outils de dessin | Image affichée et stockage des annotations possible | Ligne, flèche, rectangle, ellipse, texte, couleurs/épaisseurs ; original préservé |
-| **MC-005** | Édition des objets et zoom | Dessin de base fonctionnel | Sélection, déplacement, redimensionnement, texte éditable, Annuler/Rétablir et zoom |
-| **MC-006** | Métadonnées documentaires | Catalogue initial opérationnel | Titre, date, description, commentaire, catégorie unique, tags ; modification ultérieure |
-| **MC-007** | Modales et travail non enregistré | Éditeur et sauvegarde fonctionnels | Popups fidèles et dialogue Enregistrer / Ne pas enregistrer / Annuler |
-| **MC-008** | Bibliothèque mosaïque et liste | Captures archivables et rendues miniatures disponibles | Deux vues du même catalogue, navigation et réouverture dans l'éditeur |
-| **MC-009** | Recherche, filtres, catégories et favoris | Bibliothèque fonctionnelle | Recherche, À classer, tags, tri, étoiles/filtre Favoris persistants |
-| **MC-010** | Exports et presse-papiers | Composition originale + annotations disponible | PNG/JPEG et copie sortante de l'état visible, même non enregistré |
-| **MC-011** | Récupération et contrôle au lancement | Provisoires et bases en place | Reprise après incident, SHA, nettoyage silencieux des incohérences ordinaires |
-| **MC-012** | Sauvegarde et restauration | Deux bases stabilisées | ZIP manuel cohérent, restauration complète et refus des archives invalides |
-| **MC-013** | Raccourci global Windows | Bandeau et gestion d'instance fonctionnels | `Ctrl + Alt + C` ouvre le bandeau hors focus, sans voler `Win + Maj + S` |
-| **MC-014** | Distribution et recette finale | Fonctionnalités précédentes intégrées | Exécutable/livraison Windows, vérification des exigences et recette complète |
+| [**MC-001**](../../missions/MC-001-socle-windows-et-identite-graphique.md) | Socle Windows et identité graphique | Références 001–005 + HTML/PNG validées | Application native lançable ; splash, bandeau et structure des espaces reproduits |
+| [**MC-002**](../../missions/MC-002-capture-reelle.md) | Capture réelle | Socle UI disponible | Zone, fenêtre et plein écran capturés ; bandeau absent de l'image ; passage à l'éditeur |
+| [**MC-003**](../../missions/MC-003-stockage-et-enregistrement.md) | Stockage initial et enregistrement | Capture fonctionnelle | Deux bases, provisoire, BLOB+SHA, fiche initiale ; réouverture après redémarrage |
+| [**MC-004**](../../missions/MC-004-dessin-et-texte-libre.md) | Outils de dessin | Image affichée et stockage des annotations possible | Ligne, flèche, rectangle, ellipse, texte, couleurs/épaisseurs ; original préservé |
+| [**MC-005**](../../missions/MC-005-edition-zoom-et-historique.md) | Édition des objets et zoom | Dessin de base fonctionnel | Sélection, déplacement, redimensionnement, texte éditable, Annuler/Rétablir et zoom |
+| [**MC-006**](../../missions/MC-006-fiche-documentaire.md) | Métadonnées documentaires | Catalogue initial opérationnel | Titre, date, description, commentaire, catégorie unique, tags ; modification ultérieure |
+| [**MC-007**](../../missions/MC-007-navigation-et-suppression.md) | Modales et travail non enregistré | Éditeur et sauvegarde fonctionnels | Popups fidèles et dialogue Enregistrer / Ne pas enregistrer / Annuler |
+| [**MC-008**](../../missions/MC-008-bibliotheque-mosaique-et-liste.md) | Bibliothèque mosaïque et liste | Captures archivables et rendues miniatures disponibles | Deux vues du même catalogue, navigation et réouverture dans l'éditeur |
+| [**MC-009**](../../missions/MC-009-recherche-classement-et-favoris.md) | Recherche, filtres, catégories et favoris | Bibliothèque fonctionnelle | Recherche, À classer, tags, tri, étoiles/filtre Favoris persistants |
+| [**MC-010**](../../missions/MC-010-export-et-presse-papiers.md) | Exports et presse-papiers | Composition originale + annotations disponible | PNG/JPEG et copie sortante de l'état visible, même non enregistré |
+| [**MC-011**](../../missions/MC-011-reprise-et-controle-au-demarrage.md) | Récupération et contrôle au lancement | Provisoires et bases en place | Reprise après incident, SHA, nettoyage silencieux des incohérences ordinaires |
+| [**MC-012**](../../missions/MC-012-sauvegarde-et-restauration-zip.md) | Sauvegarde et restauration | Deux bases stabilisées | ZIP manuel cohérent, restauration complète et refus des archives invalides |
+| [**MC-013**](../../missions/MC-013-raccourci-global.md) | Raccourci global Windows | Bandeau et gestion d'instance fonctionnels | `Ctrl + Alt + C` ouvre le bandeau hors focus, sans voler `Win + Maj + S` |
+| [**MC-014**](../../missions/MC-014-installateur-et-recette-finale.md) | Installateur et recette finale | Fonctionnalités précédentes intégrées | Setup privé sur CODEX_VM, vérification des exigences et recette complète |
 
 ### Étapes de consolidation
 
 - **Lot A — Fondations :** MC-001 à MC-003. **Jalon :** capturer réellement et conserver une image sans intervention documentaire obligatoire.
 - **Lot B — Éditeur :** MC-004 à MC-007. **Jalon :** annoter et documenter une capture, revenir la modifier sans perdre silencieusement le travail.
 - **Lot C — Exploitation :** MC-008 à MC-010. **Jalon :** retrouver, filtrer, mettre en Favoris et exporter les captures.
-- **Lot D — Robustesse et livraison :** MC-011 à MC-014. **Jalon :** reprise des interruptions, ZIP, raccourci global et version distribuable.
+- **Lot D — Robustesse et livraison :** MC-011 à MC-014. **Jalon :** reprise des interruptions, ZIP, raccourci global et remise privée.
 
-Ces jalons sont **des points de décision**, pas des versions commerciales obligatoires ni des dates.
+Dot peut communiquer un bilan à chacun de ces jalons sans solliciter de validation intermédiaire.
 
 ## 3. Lot A — Fondations
 
@@ -153,7 +153,7 @@ Ces jalons sont **des points de décision**, pas des versions commerciales oblig
 
 **Références :** EX-27 à EX-32, UX-12, UX-13, REC-03, REC-04.
 
-## 6. Lot D — Résilience et distribution
+## 6. Lot D — Résilience et remise privée
 
 ### MC-011 — Récupération et réconciliation
 
@@ -181,13 +181,11 @@ Ces jalons sont **des points de décision**, pas des versions commerciales oblig
 
 **Références :** EX-62, UX-16, REC-12. La personnalisation du raccourci est **V2**, hors de cette mission.
 
-### MC-014 — Distribution et recette finale
+### MC-014 — Installateur et recette finale
 
-**À construire :** livrable Windows autonome (portable et/ou installateur selon décision ultérieure), identité graphique complète, vérification des chemins de données et sauvegardes, contrôle de l'instance unique, documentation de lancement et d'utilisation.
+**À construire.** Préparer le [Setup Windows français et la remise privée](../../missions/MC-014-installateur-et-recette-finale.md) avec les visuels choisis par David. Vérifier les chemins, l’instance unique, l’aide, le diagnostic et les deux choix indépendants de raccourci Bureau et de lancement final.
 
-**Recette :** lancement sur Zenith Ice en conditions réelles, parcours complet, tests spécifiques de capture native, popups conformes et **recette finale des EX-01 à EX-66**, des scénarios UX/INT/REC applicables ; rapport des résultats réellement exécutés et des limites.
-
-**Important :** un rapport de tests automatiques ne remplace **jamais** l'inspection visuelle Windows ; aucun résultat ne peut être annoncé « testé » sans exécution effective.
+**Recette.** Codex et Dot éprouvent l’exemplaire installé sur CODEX_VM. Contrôler les EX-01 à 66, UX-01 à 17, INT-01 à 14 et REC-01 à 15, ainsi que les six références graphiques. Distinguer manipulations réelles, simulations et limites. David décide ensuite du transfert, de l’installation et de l’essai sur Zenith Ice.
 
 ## 7. Dépendances et souplesse du plan
 
@@ -203,13 +201,13 @@ Il ne constitue **pas** une contrainte rigide :
 - **MC-008/009 :** une recherche de base peut émerger pendant la bibliothèque ; conserver le découpage si cela évite de concentrer trop de code dans une seule livraison.
 - **MC-011 :** avancer si les premiers tests révèlent un risque de perte ou si les mécanismes provisoires doivent être sécurisés avant les annotations avancées.
 - **MC-012/013 :** peuvent être replanifiées si la recette révèle une dépendance, sans étendre leur périmètre.
-- Une mission peut être **subdivisée** (ex. `MC-004a`, `MC-004b`) si elle devient trop lourde. Les corrections suivent une **mission corrective identifiée** (ex. `MC-005-C1`), discutée avant exécution. Ce sont **des exemples de nommage**, pas des missions existantes.
+- Une mission peut être **subdivisée** (ex. `MC-004a`, `MC-004b`) si elle devient trop lourde. Les corrections suivent une **mission corrective identifiée** (ex. `MC-005-C1`), confiée par Dot après identification de l’écart. Ce sont **des exemples de nommage**, pas des missions existantes.
 
 **Aucune refonte de l'architecture validée ne doit être introduite en douce.**
 
 ## 8. Contrat de préparation et de réception d'une mission
 
-Avant toute mission, rédiger un fichier de mission distinct avec :
+Avant chaque lancement, Dot relit la fiche distincte et vérifie les éléments suivants.
 
 1. **Identifiant, objectif unique, périmètre explicite** et exclusions.
 2. **État d'entrée** : commits, fonctionnalités déjà réalisées, fichiers existants à réutiliser (pas de reconstruction gratuite).
@@ -219,16 +217,16 @@ Avant toute mission, rédiger un fichier de mission distinct avec :
 6. **Livrables** : code, rapport factuel, captures si interface, commits et état Git propres. **Aucune migration ni compatibilité des anciennes bases de test pendant l'alpha**, selon `AGENTS.md`.
 7. **Limites et suite** : ce qui n'a pas pu être testé, corrections requises, points devant être arbitrés par l'utilisateur.
 
-Après retour de Codex : **relecture du rapport → recette réelle → acceptation ou mission corrective → seulement ensuite mission suivante**. Codex ne s'auto-attribue pas l'acceptation finale.
+Après le rapport de Codex, Dot teste la construction sur Windows et rend son verdict. Il fait corriger et rejoue si nécessaire. Son GO autorise la mission suivante dans le cadre du mandat.
 
 ## 9. Ce que cette feuille de route n'autorise pas
 
-- Elle **ne lance aucune mission** et **ne valide pas MC-001**.
+- La feuille de route seule ne lance aucune mission.
 - Elle ne fixe **aucune date de livraison**, ne promet aucune durée et ne préjuge d'aucun résultat technique.
 - Elle ne transforme pas les **six PNG** ou les fausses captures du HTML en fichiers à importer ou en fonctionnalités non demandées.
 - Elle n'autorise **ni GUID, ni ATTACH interbases, ni serveur, ni OCR, ni masques/flou, ni versionnage permanent, ni sélection multiple, ni fonctions cloud**.
 - Elle ne remplace pas les [exigences de recette](../conception/005-exigences-et-criteres-de-validation.md) ni les exigences de protection du provisoire définies dans le [document 004](../conception/004-integrite-sauvegardes-et-cas-limites.md).
 
-## 10. Prochaine action
+## 10. Passage de relais
 
-**Relire et valider [MC-001 — Socle Windows et identité graphique](../../missions/MC-001-socle-windows-et-identite-graphique.md)** avant toute exécution par Codex. Le document existe comme **brouillon** ; sa publication ne lance pas la mission.
+[MC-001](../../missions/MC-001-socle-windows-et-identite-graphique.md) reste le brief historique de la première recette. La suite commence avec [MC-002](../../missions/MC-002-capture-reelle.md) dès réception du mandat par Dot. Les [treize fiches](../../missions/README.md) précisent les critères, les livrables et les règles de passage.

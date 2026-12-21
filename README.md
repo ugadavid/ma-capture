@@ -29,9 +29,13 @@ Pour rejouer les contrôles Windows, fermer l’application et lancer `dotnet ru
 4. [004 — Intégrité, sauvegardes et cas limites](docs/conception/004-integrite-sauvegardes-et-cas-limites.md) — fichiers provisoires, reprise après plantage, contrôle des orphelins et sauvegarde/restauration ZIP.
 5. [005 — Exigences et critères de validation](docs/conception/005-exigences-et-criteres-de-validation.md) — exigences V0, critères observables et plans de recette UX, intégrité et décisions finales.
 
-## Planification prévisionnelle
+## Ma Capture · Pilotage de la V0
 
-[Feuille de route V0 — MC-001 à MC-014](docs/planification/feuille-de-route-v0.md) · Seule [MC-001 — Socle Windows et identité graphique](missions/MC-001-socle-windows-et-identite-graphique.md) a reçu le feu vert. Chaque mission suivante attend une validation distincte.
+**[Les treize missions et le mandat de Dot](missions/README.md)** · [Commencer par MC-002](missions/MC-002-capture-reelle.md) · [Remise privée MC-014](missions/MC-014-installateur-et-recette-finale.md)
+
+David a validé [MC-001](missions/MC-001-socle-windows-et-identite-graphique.md) sur CODEX_VM le 21 décembre 2026. Le défaut de sélection du rectangle rouge, confirmé en recette, est repris dans MC-002. [Rapport Codex](reports/MC-001-socle-windows-et-identite-graphique.md) · [Recette de Dot](reports/MC-001_recette_Dot.md)
+
+Dès réception du feu vert global de David, Dot pilote la [feuille de route V0](docs/planification/feuille-de-route-v0.md) jusqu’à la remise privée. Il vérifie personnellement chaque étape, fait corriger les écarts et lance la suivante après son GO. David conserve la recette personnelle et l’installation sur ZI.
 
 ## Référence graphique et interactive
 
