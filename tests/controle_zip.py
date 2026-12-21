@@ -8,7 +8,7 @@ import sys
 import zipfile
 
 root = Path(os.environ["LOCALAPPDATA"]) / "McSkys/MaCapture/profil-codex-mc012"
-out = Path("tests/obj/mc012")
+out = Path("tests/obj/mc012").resolve()
 stage = sys.argv[1]
 if stage in ("refus", "retirer"):
     with sqlite3.connect((root / "catalogue.db").as_uri() + "?mode=rw", uri=True) as db:

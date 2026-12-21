@@ -35,6 +35,14 @@ if ($Relance) {
     Press-Control 'Ouvrir Mire A'
     Assert-Test (Find-Control 'Capture enregistrée') 'fiche restaurée à la relance'
     Save-Proof relance
+    $r = (Get-AppWindow).Current.BoundingRectangle
+    Invoke-Click ($r.Right-2) ($r.Top+260) -470 0
+    Assert-Test ((Get-AppWindow).Current.BoundingRectangle.Width -le 760) 'fenêtre étroite'
+    Open-ZipCommand -Restore
+    Select-Zip $null
+    Confirm-Result restauration cancelled 'Restauration annulée.'
+    Test-Library relance
+    Save-Proof etroit
     return
 }
 Test-Library vide
@@ -101,15 +109,15 @@ Open-ZipCommand
 Select-Zip $null
 Confirm-Result sauvegarde cancelled 'Sauvegarde annulée.'
 Open-ZipCommand
-$lock = [IO.File]::Open((Join-Path (Split-Path $dir) 'images.db'),'Open','ReadWrite','None')
-try { Select-Zip 'bloque.zip' } finally { $lock.Dispose() }
-Confirm-Result sauvegarde error 'Sauvegarde impossible. Vérifie les bases et l’emplacement du ZIP.'
+Test-Library refus
+try { Select-Zip 'bloque.zip' } finally { Test-Library retirer }
+Confirm-Result sauvegarde error "Sauvegarde impossible. Vérifie les bases et l’emplacement du ZIP."
 Assert-Test (!(Test-Path "$out\bloque.zip")) 'aucune sortie en échec'
 [IO.File]::WriteAllText("$out\invalide.zip",'invalide')
 Open-ZipCommand -Restore
 Select-Zip 'invalide.zip'
 Press-Control 'Remplacer'
-Confirm-Result restauration error 'Restauration impossible. Vérifie le ZIP de Ma Capture et l’accès aux bases.'
+Confirm-Result restauration error "Restauration impossible. Vérifie le ZIP de Ma Capture et l’accès aux bases."
 Save-Proof erreur
 Test-Library B
 Open-ZipCommand -Restore
