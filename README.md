@@ -2,25 +2,26 @@
 
 Application Windows locale dédiée à la **capture d’écran**, à son **annotation** et à la **gestion documentaire des captures réalisées par l’application**.
 
-## Essayer MC-002 sur CODEX_VM
+## Essayer MC-003 sur CODEX_VM
 
-Première alpha Windows 11 en C# et WPF. PowerShell, Git, SDK .NET 10.0.404 et environnement Windows Desktop 10 installés localement suffisent. Aucun paquet tiers à récupérer. Depuis la racine du dépôt, choisir **une** commande et fermer Ma Capture par la croix avant de changer de mode.
+Première alpha Windows 11 en C# et WPF. La compilation utilise PowerShell, Git, le SDK .NET 10.0.404 et Windows Desktop 10. La première restauration des paquets Microsoft.Data.Sqlite et SQLitePCLRaw utilise NuGet si le cache local est vide. L’application fonctionne hors ligne. Depuis la racine du dépôt, choisir **une** commande et fermer Ma Capture par la croix avant de changer de mode.
 
 ```powershell
-.\MaCapture.ps1 -Profil dot-mc002
-.\MaCapture.ps1 -Demo -Profil dot-mc002
-.\MaCapture.ps1 -Demo -Apercu -Profil dot-mc002
+.\MaCapture.ps1 -Profil dot-mc003
+.\MaCapture.ps1 -Demo -Profil dot-mc003
+.\MaCapture.ps1 -Demo -Apercu -Profil dot-mc003
 ```
 
 Le lanceur compile si le binaire manque. Après modification des sources, ajouter `-Compiler` pour reconstruire, application fermée. Sans cette option, il réutilise la construction locale. La version et le dernier commit touchant les sources, le SDK fixé ou le lanceur sont dans **F1 → Version**. Un arbre source modifié indique « travail local ».
 
 - **Normal** — préparer un écran principal entièrement fictif. Cliquer sur Rectangle et glisser dans un sens ou l’autre, sur Fenêtre puis sur une fenêtre visible, ou sur Plein écran pour une prise immédiate. Échap ou clic droit annule la sélection. Fenêtre prend les pixels visibles du cadre sur l’écran principal. Dégager la cible des fenêtres toujours au premier plan.
-- **Protection** — l’éditeur ouvre le PNG relu dans `%LOCALAPPDATA%\McSkys\MaCapture\profil-dot-mc002\travail\capture-en-cours.png`. Le titre reste en mémoire. Annuler garde le travail ouvert, y compris à la reprise du PNG après interruption. Ne pas enregistrer supprime le provisoire. Pour refaire une prise, passer par Bibliothèque puis Nouvelle capture.
+- **Enregistrer** — garder le titre proposé ou le modifier, puis cliquer sur Enregistrer ou utiliser Ctrl + S. Pour rouvrir une capture après relance, cliquer sur sa miniature ou son titre dans Bibliothèque. Pour refaire une prise, passer par Bibliothèque puis Nouvelle capture.
+- **Protection** — le profil normal sous `%LOCALAPPDATA%\McSkys\MaCapture\profil-dot-mc003\` contient `catalogue.db`, `images.db` et le dossier `travail`. Le PNG provisoire accompagne une nouvelle prise. Le JSON protège le titre après une courte pause. En cas d’interruption, Annuler garde le travail ouvert. Ne pas enregistrer abandonne le brouillon. Si la capture est enregistrée mais le nettoyage bloqué, réessayer Enregistrer.
 - **Démonstration** — ouvrir Bibliothèque, filtrer sur Interface, basculer une étoile puis passer en Liste. Cliquer sur un titre pour éditer sa fiche. Essayer aussi Rectangle depuis le bandeau. Les gestes sur les illustrations et les fiches restent en mémoire. La relance réinitialise les dix exemples. L’option `-Apercu` fige l’illustration du démarrage jusqu’au clic ou à une touche.
-- **Limites** — aucun accès au bureau pour les exemples. En mode normal, seul le PNG de travail est conservé. Aucune base métier, annotation réelle, copie d’image, export réel ou touche globale.
-- **Diagnostic** — F1 puis 4 pour consulter le journal, ouvrir son dossier ou copier les détails techniques. Le signalement vers My Tickets est manuel. Le bouton fige les deux minutes précédentes, puis permet de retirer les traces ou d’annuler. Aucun envoi. Hors application, ouvrir `%LOCALAPPDATA%\McSkys\Logs\MaCapture\profil-dot-mc002\` puis `normal` ou `demo`. Le profil par défaut est `local`. Utiliser des noms fictifs alphanumériques, tiret ou souligné, 32 caractères maximum. Les variables de processus `MC_LOG_DAYS`, `MC_LOG_FILE_KB`, `MC_LOG_TOTAL_KB` règlent la conservation par profil et mode (14 jours, 256 Kio par fichier, 4 096 Kio au total). En cas d’indisponibilité, les 256 derniers événements non écrits restent en mémoire.
+- **Limites** — aucun accès au bureau pour les exemples. En mode normal, seul le titre est modifiable. Les annotations réelles, le classement, la suppression, la copie d’image, l’export, la touche globale et le contrôle général des orphelins restent à venir.
+- **Diagnostic** — F1 puis 4 pour consulter le journal, ouvrir son dossier ou copier les détails techniques. Le signalement vers My Tickets est manuel. Le bouton fige les deux minutes précédentes, puis permet de retirer les traces ou d’annuler. Aucun envoi. Hors application, ouvrir `%LOCALAPPDATA%\McSkys\Logs\MaCapture\profil-dot-mc003\` puis `normal` ou `demo`. Le profil par défaut est `local`. Utiliser des noms fictifs alphanumériques, tiret ou souligné, 32 caractères maximum. Les variables de processus `MC_LOG_DAYS`, `MC_LOG_FILE_KB`, `MC_LOG_TOTAL_KB` règlent la conservation par profil et mode (14 jours, 256 Kio par fichier, 4 096 Kio au total). En cas d’indisponibilité, les 256 derniers événements non écrits restent en mémoire.
 
-Pour rejouer les contrôles Windows, fermer l’application et lancer `dotnet run --project tests -c Release -p:UseSharedCompilation=false`. Ce banc ouvre ses propres fenêtres, injecte une panne de présentation et produit les comparaisons dans `tests/obj/recette/`. Il reconstruit le projet. Voir le [rapport MC-001](reports/MC-001-socle-windows-et-identite-graphique.md).
+Pour rejouer les contrôles Windows, fermer l’application et lancer `dotnet run --project tests -c Release -p:UseSharedCompilation=false`. Ce banc ouvre ses propres fenêtres, injecte une panne de présentation et produit les comparaisons dans `tests/obj/recette/`. Il reconstruit le projet. Voir le [rapport MC-003](reports/MC-003.md) pour les essais sur l’exécutable et les contrôles SQLite.
 
 ## Dossier de conception
 
