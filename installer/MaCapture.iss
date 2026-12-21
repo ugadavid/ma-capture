@@ -31,6 +31,9 @@ OutputBaseFilename=MaCapture Setup
 [Languages]
 Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
 
+[Messages]
+FinishedLabel=L'installation de [name] est terminée. Vous pouvez ouvrir l'application depuis le menu Démarrer.
+
 [Tasks]
 Name: "desktopicon"; Description: "Créer un raccourci sur le Bureau"
 
