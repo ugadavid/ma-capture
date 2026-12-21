@@ -58,16 +58,18 @@ sealed partial class Workshop
         {
             PaintMarks(draft.Marks);
             Shadow(picture, 14, 3, .15);
-            var surface = new Grid().Pad(12, 12, 12, 12);
+            // Superposer la saisie au rectangle exact de l’image, hors marges du défilement.
+            var surface = new Grid
+            {
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            }.Pad(12, 12, 12, 12);
             surface.Children.Add(picture);
             surface.Children.Add(textLayer = new Canvas());
             viewport.Content = surface;
             viewport.HorizontalContentAlignment = HorizontalAlignment.Center;
             viewport.VerticalContentAlignment = VerticalAlignment.Center;
-            if (demo)
-            {
-                viewport.ScrollChanged += (_, e) => { if (e.ViewportWidthChange != 0) Resize(zoom); };
-            }
+            if (demo) viewport.ScrollChanged += (_, e) => { if (e.ViewportWidthChange != 0) Resize(zoom); };
             else viewport.SizeChanged += (_, _) => Resize(zoom);
             Gestures();
         }
@@ -89,6 +91,7 @@ sealed partial class Workshop
 
     bool ImageShown() => picture.IsVisible && displayed == draft!.Marks &&
         picture.Source is DrawingImage { Drawing: DrawingGroup group } &&
+        group.Children.Count >= 1 + draft.Marks.Length &&
         group.Children[0] is ImageDrawing background && (demo || background.ImageSource == original!.Image);
 
     void SelectMark(int index)
@@ -148,7 +151,11 @@ sealed partial class Workshop
     void EditorKeys(KeyEventArgs e)
     {
         bool ctrl = Keyboard.Modifiers == ModifierKeys.Control;
-        if (e.Key == Key.Escape && picture.IsMouseCaptured) CancelStroke();
+        if (picture.IsMouseCaptured)
+        {
+            if (e.Key == Key.Escape) CancelStroke();
+            else return;
+        }
         else if (textInput != null && e.Key is Key.Enter or Key.Escape)
         {
             FinishText(e.Key == Key.Escape);
@@ -176,19 +183,25 @@ sealed partial class Workshop
         pendingText = new("Texte", anchor, anchor, colorChoice, thickness);
         var input = textInput = Input("Texte sur l’image");
         input.FontWeight = pendingText.Weight;
-        input.FontSize = Math.Clamp(Mark.FontSize * picture.ActualWidth / ImageWidth, 14, 48);
         input.Foreground = BrushOf(colorChoice);
         input.Background = Brushes.Transparent;
         var frame = Field(input, 0);
-        frame.MinWidth = Math.Min(96, picture.ActualWidth);
-        frame.MaxWidth = picture.ActualWidth;
-        frame.SizeChanged += (_, _) =>
+        void Place()
         {
+            frame.MinWidth = Math.Min(96, picture.ActualWidth);
+            frame.MaxWidth = picture.ActualWidth;
+            input.FontSize = Math.Clamp(Mark.FontSize * picture.ActualWidth / ImageWidth, 14, 48);
             Canvas.SetLeft(frame, Math.Clamp(anchor.X * picture.ActualWidth / ImageWidth - 10, 0,
                 Math.Max(0, picture.ActualWidth - frame.ActualWidth)));
             Canvas.SetTop(frame, Math.Clamp(anchor.Y * picture.ActualHeight / ImageHeight - 7, 0,
                 Math.Max(0, picture.ActualHeight - frame.ActualHeight)));
-        };
+        }
+        Place();
+        frame.SizeChanged += (_, _) => Place();
+        var layer = textLayer;
+        layer.SizeChanged += Reposition;
+        void Reposition(object sender, SizeChangedEventArgs e) => Place();
+        frame.Unloaded += (_, _) => layer.SizeChanged -= Reposition;
         textLayer.Children.Add(frame);
         input.Focus();
         input.LostKeyboardFocus += (_, e) =>

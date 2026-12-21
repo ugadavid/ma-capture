@@ -68,7 +68,7 @@ static class Annotations
             {
                 var ink = BrushOf(m.Color);
                 var pen = new Pen(ink, m.Width) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
-                var b = m.Bounds;
+                var b = new Rect(m.A, m.B);
                 switch (m.Tool)
                 {
                     case "Rectangle": d.DrawRectangle(null, pen, b); break;
@@ -100,5 +100,4 @@ static class Annotations
         group.Freeze();
         return new DrawingImage(group);
     }
-
 }

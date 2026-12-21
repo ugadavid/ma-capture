@@ -2,7 +2,7 @@
 using namespace System.Windows.Automation
 using namespace System.Drawing
 using namespace System.Windows.Forms
-param([switch]$Demo, [switch]$Stockage)
+param([switch]$Demo, [switch]$Stockage, [switch]$Annotations)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms,System.Drawing,UIAutomationClient,UIAutomationTypes
 Add-Type @'
@@ -13,13 +13,15 @@ public static class Pointer {
     [DllImport("user32")] public static extern void keybd_event(byte key,byte scan,int flags,int extra);
 }
 '@
-$profileName = 'codex-mc003'
+if ($Stockage -and $Annotations) { throw 'Choisir une seule recette' }
+$mission = if ($Annotations) { 'mc004' } else { 'mc003' }
+$profileName = "codex-$mission"
 $dir = Join-Path $env:LOCALAPPDATA "McSkys\MaCapture\profil-$profileName\travail"
 $png = Join-Path $dir 'capture-en-cours.png'
 $json = [IO.Path]::ChangeExtension($png,'json')
 $mode = if ($Demo) { 'demo' } else { 'normal' }
 $logs = Join-Path $env:LOCALAPPDATA "McSkys\Logs\MaCapture\profil-$profileName\$mode"
-$out = (New-Item -ItemType Directory -Force tests/obj/mc003).FullName
+$out = (New-Item -ItemType Directory -Force tests/obj/$mission).FullName
 $screen = [Screen]::PrimaryScreen.Bounds
 if ((Get-Process MaCapture -ErrorAction SilentlyContinue) -or (Test-Path $png) -or (Test-Path $json)) { throw 'Instance ou travail déjà présent' }
 function Wait-Paint([int]$ms=220) {
@@ -182,7 +184,8 @@ $cursor = [Cursor]::Position
 try {
     $desk = New-Witness 0 0 $screen.Width $screen.Height '#1c3455' 'MC-002    /    ÉCRAN'
     $windows += $desk
-    $left = New-Witness 110 192 540 330 '#08786d' 'A    /    RECTANGLE'
+    $phrase = if ($Annotations) { 'Le café est prêt !' } else { 'A    /    RECTANGLE' }
+    $left = New-Witness 110 192 540 330 '#08786d' $phrase
     $windows += $left
     $right = New-Witness 740 216 460 380 '#60429e' 'B    /    FENÊTRE'
     $windows += $right
@@ -195,7 +198,9 @@ try {
     Assert-Test (Compare-Bitmap $visible $pattern) 'bureau entièrement fictif'
     $visible.Dispose()
     Start-TestApp
-    if ($Stockage) {
+    if ($Annotations -and !$Demo) {
+        . "$PSScriptRoot\Annotations.ps1"
+    } elseif ($Stockage) {
         . "$PSScriptRoot\Stockage.ps1"
     } elseif ($Demo) {
         Press-Control 'Bibliothèque'
