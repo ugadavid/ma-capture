@@ -25,6 +25,7 @@ static class Program
                 else UpdateSplash(splash, step);
             });
             if (splash.IsVisible) splash.Close();
+            if (!demo) workshop.RegisterShortcut();
         }
         if (demo && args.Contains("--preview"))
         {

@@ -59,6 +59,7 @@ sealed partial class Workshop
                 Notify("Bibliothèque restaurée.");
             }
             catch (Exception ex) { Fail(ex); }
+            finally { restoreEnded = Environment.TickCount; }
         }
 
         void SelectFile()

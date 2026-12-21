@@ -106,6 +106,12 @@ sealed partial class Workshop
             return;
         }
         if (e.Key == Key.F1) { Help((Window)sender); e.Handled = true; return; }
+        if (sender == Bar && e.Key == Key.Escape && parked)
+        {
+            ReturnToMain();
+            e.Handled = true;
+            return;
+        }
         if (cancelDialog != null)
         {
             if (e.Key == Key.Escape) { cancelDialog(); e.Handled = true; }
@@ -122,6 +128,7 @@ sealed partial class Workshop
     void Quit()
     {
         if (cancelDialog != null) return;
+        if (parked) ReturnToMain();
         Leave(() => { exiting = true; Application.Current.Shutdown(); });
     }
 
@@ -144,6 +151,11 @@ sealed partial class Workshop
         var brand = Stack(Label("Ma Capture", 13, "#254981", Heavy));
         brand.VerticalAlignment = VerticalAlignment.Center;
         if (demo) brand.Children.Add(Label("Démonstration", 10, Violet, Semi));
+        else
+        {
+            shortcutWarning.Visibility = Visibility.Collapsed;
+            brand.Children.Add(shortcutWarning);
+        }
         var row = Row(Size(Row(Logo(36), brand.Pad(8)), 131, 50).Pad(1));
         row.Children[0].MouseLeftButtonDown += (_, _) => Bar.DragMove();
         void Divider() => row.Children.Add(Size(Box(null, "#d7e0eb"), 1, 32).Pad(7, 0, 7));
@@ -161,7 +173,18 @@ sealed partial class Workshop
             var button = Btn(labels[i], Stack(Icon((Symbol)((int)Symbol.Full + i), 21, color), caption.Pad(0, 4)),
                 () =>
                 {
-                    if (index == 3)
+                    if (parked)
+                    {
+                        if (index == 3 || dirty || textInput != null) ReturnToMain();
+                        if (index == 3) Navigate(false);
+                        else Leave(() =>
+                        {
+                            parked = false;
+                            ShowBar(Stopwatch.GetTimestamp());
+                            Capture(index);
+                        });
+                    }
+                    else if (index == 3)
                     {
                         if (demo || !Resume(Stopwatch.GetTimestamp())) Navigate(false);
                     }

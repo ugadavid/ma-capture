@@ -111,6 +111,7 @@ sealed partial class Workshop
             switch (index)
             {
                 case 0:
+                    Paragraph(shortcutStatus + (registered ? " Depuis une autre application, rappelle le bandeau sans lancer de capture. Échap revient à la vue précédente." : " Utilise les boutons du bandeau pour choisir le mode de capture."));
                     Paragraph("En mode normal, ouvre ZIP dans Édition ou Bibliothèque. Sauvegarder crée une archive vérifiée du catalogue et des images. Restaurer remplace toute la bibliothèque après confirmation. Les changements plus récents seront perdus. Garde le ZIP original créé par Ma Capture, sans le recompresser.");
                     Paragraph("Avant ces opérations, Enregistrer inclut tes modifications dans la bibliothèque actuelle. Ne pas enregistrer les abandonne. Annuler conserve le travail et interrompt la commande. Aucun brouillon ni journal ne figure dans le ZIP.");
                     Paragraph("Ma Capture réunit les outils pour annoter et retrouver tes captures. Depuis le bandeau, ouvre Bibliothèque. Passe de Mosaïque à Liste, puis à Édition. Nouvelle capture ramène au bandeau depuis la bibliothèque.");
@@ -132,10 +133,13 @@ sealed partial class Workshop
                     Paragraph("La démo ne capture jamais le bureau et simule les sorties d’image. Le diagnostic local est actif.");
                     break;
                 case 1:
+                    Paragraph(shortcutStatus + (registered
+                        ? " Le raccourci affiche le bandeau sans prendre d’image. Échap retrouve ta fiche ou ta bibliothèque. Choisir une prise demande de résoudre les modifications en cours. Termine d’abord tout dialogue ou sélection."
+                        : demo ? " La démonstration ne réserve aucun raccourci." : " Utilise le bandeau manuel. Pour réessayer, relance Ma Capture une fois la combinaison libre."));
                     Paragraph("Dans Édition ou Bibliothèque, Ctrl + N rappelle le bandeau sans lancer de prise. Alt + F4 demande la fermeture. Dans une confirmation, Tab change de bouton, Entrée valide le choix et Échap ou Alt + F4 annule.");
                     Paragraph("Entrée ou un clic hors du texte valide la saisie. Échap abandonne la saisie ou le geste en cours. Ctrl + S valide le texte et enregistre la capture. Échap dans la confirmation garde le brouillon ouvert.");
                     Paragraph("Depuis le bandeau, clique sur un mode pour lancer la prise. Échap ou clic droit annule la sélection. Sur l’image, zoome avec la molette ou + et −. Clique sur le pourcentage pour revenir à la taille réelle (100 %), sur Adapter pour suivre la fenêtre.");
-                    Paragraph("F1 ouvre cette aide. Utilise 1 à 4 ou le pavé numérique pour choisir une rubrique. Tab avance, Maj + Tab recule. Échap annule le signalement ou ferme l’aide. Aucun raccourci global.");
+                    Paragraph("F1 ouvre cette aide. Utilise 1 à 4 ou le pavé numérique pour choisir une rubrique. Tab avance, Maj + Tab recule. Échap annule le signalement ou ferme l’aide. Win + Maj + S reste à Windows.");
                     Paragraph("Déplace la fenêtre par son en-tête. Un double-clic l’agrandit ou la restaure. Fais glisser la séparation à gauche de Documentation pour ajuster sa largeur.");
                     Paragraph("Dans Édition, glisse sur l’image pour tracer ou déplacer. Ctrl + S enregistre la fiche (en mémoire uniquement en démonstration).");
                     Paragraph("Avec Sélection, glisse un objet pour le déplacer et une poignée pour le redimensionner. Les traits et textes les plus récents ont priorité sur les intérieurs transparents. Double-clique sur un texte pour le modifier sur place.");
