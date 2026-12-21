@@ -60,7 +60,7 @@ sealed partial class Workshop
         root.Children.Add(page);
         toast.HorizontalAlignment = HorizontalAlignment.Center;
         toast.VerticalAlignment = Bottom;
-        toast.Margin = new(0, 0, 0, 16);
+        toast.Margin = new(12, 0, 12, 77);
         toast.Visibility = Visibility.Collapsed;
         toast.IsHitTestVisible = false;
         timer.Tick += (_, _) => { timer.Stop(); toast.Visibility = Visibility.Collapsed; };
@@ -72,10 +72,17 @@ sealed partial class Workshop
             {
                 if (exiting) return;
                 e.Cancel = true;
-                window.Dispatcher.BeginInvoke(Quit);
+                if (cancelDialog != null) cancelDialog();
+                else window.Dispatcher.BeginInvoke(Quit);
             };
         }
-        Main.PreviewMouseDown += (_, _) => priorFocus = Keyboard.FocusedElement as TextBox;
+        Main.PreviewMouseDown += (_, e) =>
+        {
+            // Le deuxième clic de la confirmation peut tomber sur la vue qui la remplace.
+            if (dialogClosed && e.ClickCount > 1) { e.Handled = true; return; }
+            dialogClosed = false;
+            priorFocus = Keyboard.FocusedElement as TextBox;
+        };
         Main.PreviewKeyUp += (_, _) => priorFocus = null;
         Main.SizeChanged += (_, e) =>
         {
@@ -90,13 +97,24 @@ sealed partial class Workshop
 
     void Keys(object sender, KeyEventArgs e)
     {
+        if (e.IsRepeat && (e.Key is Key.Enter or Key.Space && Keyboard.FocusedElement is Button ||
+            e.SystemKey == Key.F4 || Keyboard.Modifiers == ModifierKeys.Control && e.Key is Key.N or Key.S))
+        {
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.F1) { Help((Window)sender); e.Handled = true; return; }
         if (cancelDialog != null)
         {
             if (e.Key == Key.Escape) { cancelDialog(); e.Handled = true; }
             return;
         }
-        if (sender == Main && editing && draft != null) EditorKeys(e);
+        if (sender == Main && e.Key == Key.N && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            NewCapture();
+            e.Handled = true;
+        }
+        else if (sender == Main && editing && draft != null) EditorKeys(e);
     }
 
     void Quit()
@@ -107,7 +125,9 @@ sealed partial class Workshop
 
     internal void ShowBar(long start)
     {
-        if (!demo) { Load(null); original = null; source = ""; }
+        Load(null);
+        original = null;
+        source = "";
         editing = false;
         Bar.Show();
         Main.Hide();
@@ -172,12 +192,15 @@ sealed partial class Workshop
         Main.Height = automaticHeight;
     }
 
-    void Navigate(bool editor)
+    void NewCapture() => Leave(() => ShowBar(Stopwatch.GetTimestamp()));
+
+    void Navigate(bool editor, Sample? target = null)
     {
-        if (Main.IsVisible && editing == editor) return;
+        if (Main.IsVisible && editing == editor && target == null) return;
         Leave(() =>
         {
             var start = Stopwatch.GetTimestamp();
+            if (target != null && !LoadRecord(target)) return;
             if (editor && draft == null && records.Count > 0 && !LoadRecord(records[0])) return;
             editing = editor;
             FitHeight(editor ? 726 : list && Matches().Length == 10 ? 861 : 730);
@@ -187,7 +210,8 @@ sealed partial class Workshop
             Bar.Hide();
             Main.Activate();
             Main.UpdateLayout();
-            bool visible = Main.IsVisible && !Bar.IsVisible && (editor ? titleField.IsVisible && (draft == null || FieldsMatch(draft)) &&
+            bool visible = Main.IsVisible && !Bar.IsVisible && (target == null || draft == target) &&
+                (editor ? titleField.IsVisible && (draft == null || FieldsMatch(draft)) &&
                 (demo || draft == null || (picture.IsVisible && ImageShown())) : Displayed(list, Matches()));
             log.Check("navigation", editor ? "éditeur" : "bibliothèque", visible ? (editor ? "éditeur visible" : "bibliothèque visible") : "vue absente",
                 visible, "contenu installé", start);
@@ -271,13 +295,18 @@ sealed partial class Workshop
     void Notify(string message)
     {
         timer.Stop();
-        toast.Child = Label(message, 13, White);
+        var text = Label(message, 13, White);
+        text.TextWrapping = TextWrapping.Wrap;
+        toast.Child = text;
         toast.Visibility = Visibility.Visible;
         timer.Start();
     }
 
+    bool dialogClosed;
+
     void Dialog(string title, string message, TextBox? input, params (string name, Action? apply, bool primary)[] choices)
     {
+        if (cancelDialog != null) return;
         var actions = Row();
         actions.HorizontalAlignment = Right;
         var explanation = Label(message, 13, "#6d7890");
@@ -291,10 +320,16 @@ sealed partial class Workshop
         Shadow(panel, 60, 20, .31);
         var overlay = Box(panel, "#88142342");
         KeyboardNavigation.SetTabNavigation(overlay, KeyboardNavigationMode.Cycle);
-        var focus = priorFocus ?? Keyboard.FocusedElement;
+        KeyboardNavigation.SetControlTabNavigation(overlay, KeyboardNavigationMode.Cycle);
+        KeyboardNavigation.SetDirectionalNavigation(overlay, KeyboardNavigationMode.Cycle);
+        var focus = Keyboard.FocusedElement as TextBox ?? priorFocus ?? Keyboard.FocusedElement;
+        if (focus is not UIElement { IsVisible: true }) focus = Keyboard.FocusedElement;
         priorFocus = null;
+        UIElement? initial = input;
         void Finish(Action action)
         {
+            if (!root.Children.Contains(overlay)) return;
+            dialogClosed = true;
             root.Children.Remove(overlay);
             page.IsHitTestVisible = true;
             cancelDialog = null;
@@ -304,13 +339,13 @@ sealed partial class Workshop
         foreach (var choice in choices)
         {
             void Choose() { if (choice.apply != null) Finish(choice.apply); }
-            if (choice.name == "Annuler") cancelDialog = Choose;
             var button = ActionButton(choice.name, Choose, choice.primary);
+            if (choice.name == "Annuler") { cancelDialog = Choose; initial ??= button; }
             Available(button, choice.apply != null);
             actions.Children.Add(button.Pad(7));
         }
         page.IsHitTestVisible = false;
         root.Children.Add(overlay);
-        (input as UIElement ?? actions.Children[^1]).Focus();
+        initial?.Focus();
     }
 }

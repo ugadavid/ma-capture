@@ -153,9 +153,15 @@ sealed class Archive(string directory)
                 if (Linked(id) == null && Original(id).AsSpan().SequenceEqual(bytes)) return id;
             }
 
+        // SQLite peut réutiliser l'identifiant d'une image supprimée avant sa fiche.
+        using var tx = db.BeginTransaction();
+        sql.Transaction = tx;
         sql.CommandText = "INSERT INTO Images(blob,sha256) VALUES($bytes,$hash) RETURNING id";
         sql.Parameters.AddWithValue("$bytes", bytes);
-        return (long)(sql.ExecuteScalar() ?? throw new InvalidDataException());
+        long inserted = (long)(sql.ExecuteScalar() ?? throw new InvalidDataException());
+        if (Linked(inserted) != null) throw new InvalidDataException();
+        tx.Commit();
+        return inserted;
     }
 
     internal void CheckImage(long imageId, byte[] bytes)
@@ -241,5 +247,40 @@ sealed class Archive(string directory)
         long id = expected.ImageId!.Value;
         CheckRecord(Linked(id), expected);
         CheckImage(id, bytes);
+    }
+
+    internal void DeleteImage(Sample item)
+    {
+        long id = item.ImageId!.Value;
+        CheckRecord(Linked(id), item);
+        using var db = Open("images");
+        using var tx = db.BeginTransaction();
+        using var sql = db.CreateCommand();
+        sql.Transaction = tx;
+        sql.Parameters.AddWithValue("$id", id);
+        sql.CommandText = "DELETE FROM Images WHERE id=$id";
+        if (sql.ExecuteNonQuery() != 1) throw new InvalidDataException();
+        sql.CommandText = "SELECT 1 FROM Images WHERE id=$id";
+        if (sql.ExecuteScalar() != null) throw new InvalidDataException();
+        tx.Commit();
+    }
+
+    internal void DeleteRecord(Sample item)
+    {
+        using var db = Open("catalogue");
+        using var tx = db.BeginTransaction();
+        CheckRecord(ByImage(db, item.ImageId!.Value, tx), item);
+        using var sql = db.CreateCommand();
+        sql.Transaction = tx;
+        sql.Parameters.AddWithValue("$id", item.Id);
+        sql.Parameters.AddWithValue("$image", item.ImageId);
+        sql.CommandText = "DELETE FROM Captures WHERE id=$id AND image_id=$image";
+        if (sql.ExecuteNonQuery() != 1) throw new InvalidDataException();
+        sql.CommandText = """
+            SELECT 1 FROM Captures WHERE id=$id OR image_id=$image
+            UNION ALL SELECT 1 FROM CaptureTags WHERE capture_id=$id
+            """;
+        if (sql.ExecuteScalar() != null) throw new InvalidDataException();
+        tx.Commit();
     }
 }

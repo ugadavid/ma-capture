@@ -108,31 +108,33 @@ sealed partial class Workshop
         return again;
     }
 
-    void ConfirmDiscard(Action next, bool recovered = false)
+    void ConfirmDiscard(Action next, bool recovered = false, Action? resumeInput = null)
     {
         var png = original!;
         var before = draft!;
+        var context = (zoom, fitImage, selected, tool, info);
         if (protectTimer.IsEnabled) ProtectDraft();
         Dialog(recovered ? "Capture retrouvée" : "Modifications non enregistrées",
             cleanupPending ? "La capture est enregistrée. Réessaie le nettoyage avant de poursuivre." :
             "Souhaites-tu enregistrer la capture avant de poursuivre ?", null,
-            ("Enregistrer", () => { if (Save()) next(); }, true),
+            ("Enregistrer", () => { if (Save()) next(); else resumeInput?.Invoke(); }, true),
             ("Ne pas enregistrer", () =>
             {
                 long start = Stopwatch.GetTimestamp();
                 try
                 {
-                    if (before.Id != 0)
+                    if (!demo && before.Id != 0)
                     {
                         var saved = records.Single(x => x.Id == before.Id);
                         archive.Verify(saved, png.Bytes);
                     }
-                    work.Clear(png);
+                    if (!demo) work.Clear(png);
                 }
                 catch (Exception ex)
                 {
                     log.Check("abandon", "provisoire retiré", "suppression non confirmée", false, "abandon demandé", start, cause: ex);
                     Notify("Abandon impossible. Vérifie le dossier de travail. L’éditeur reste ouvert.");
+                    resumeInput?.Invoke();
                     return;
                 }
                 var restored = records.Find(x => x.Id == before.Id);
@@ -146,10 +148,12 @@ sealed partial class Workshop
             {
                 long start = Stopwatch.GetTimestamp();
                 bool ok = Main.IsVisible && editing && draft == before && dirty && FieldsMatch(before) &&
-                    ImageShown() && (cleanupPending ? work.Intact(png) : work.Matches(before, png, recovered));
+                    (zoom, fitImage, selected, tool, info) == context && status.Text == State && ImageShown() &&
+                    (demo || (cleanupPending ? work.Intact(png) : work.Matches(before, png, recovered)));
                 log.Check("annulation navigation", "éditeur et travail intacts", ok ? "travail conservé" : "écart",
                     ok, "dialogue fermé", start, cancelled: true);
                 if (!ok) Notify("L’image ou le brouillon n’a pas pu être vérifié.");
+                resumeInput?.Invoke();
             }, false));
     }
 }

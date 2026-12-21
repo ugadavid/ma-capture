@@ -110,24 +110,22 @@ sealed partial class Workshop
 
     void Leave(Action next)
     {
+        if (cancelDialog != null || exiting) return;
+        if (editing && draft != null && picture.IsMouseCaptured) CancelStroke();
+        // Un clic peut déjà avoir validé le texte sur l’image par perte du focus.
+        var input = textInput ?? priorFocus as TextBox;
         FinishText();
         if (!editing || !dirty || draft == null) { next(); return; }
-        if (!demo) { ConfirmDiscard(next); return; }
-        var before = draft;
-        string title = titleField.Text;
-        Dialog("Modifications non enregistrées", "Souhaites-tu enregistrer la capture avant de poursuivre ?", null,
-            ("Enregistrer", () => { if (Save()) next(); }, true),
-            ("Ne pas enregistrer", () => { Load(records.Find(x => x.Id == before.Id)); next(); }, false),
-            ("Annuler", () =>
-            {
-                long start = Stopwatch.GetTimestamp();
-                Main.UpdateLayout();
-                bool ok = Main.IsVisible && editing && draft == before && dirty && titleField.Text == title &&
-                    status.IsVisible && status.Text == State && cancelDialog == null;
-                log.Check("annulation navigation", "éditeur et brouillon intacts", ok ? "modification préservée" : "état divergent", ok,
-                    "dialogue fermé", start, cancelled: true);
-                if (!ok) Notify("Le brouillon n’a pas pu être vérifié.");
-            }, false));
+        int index = selected < 0 ? draft.Marks.Length - 1 : selected;
+        void ResumeInput()
+        {
+            if (input == null || System.Windows.Automation.AutomationProperties.GetName(input) != "Texte sur l’image" ||
+                index < 0 || draft.Marks[index].Text != input.Text) return;
+            selected = index;
+            BeginText(draft.Marks[index].A);
+            textInput!.Select(input.SelectionStart, input.SelectionLength);
+        }
+        ConfirmDiscard(next, resumeInput: ResumeInput);
     }
 
     Border EditorFooter()
@@ -140,7 +138,8 @@ sealed partial class Workshop
             if (primary) row.Children.Add(Label(" (Ctrl + S)", 10, color, Semi));
             if (symbol == Symbol.Export) row.Children.Add(Label("⌄", 17, color).Pad(8));
             var b = Btn(name, row, click, w, 40, primary ? "#f1eaff" : White, primary ? "#9c76f1" : "#d5dbeb", 11);
-            Available(b, draft != null && (demo || symbol == Symbol.Save));
+            Available(b, draft != null && (demo || symbol is Symbol.Save or Symbol.Delete));
+            if (symbol == Symbol.Delete && draft != null) b.ToolTip = "Supprimer ou abandonner la capture";
             return b;
         }
         void Simulate() => Notify("Démonstration · aucun fichier créé, aucune image copiée.");

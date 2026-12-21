@@ -34,7 +34,7 @@ sealed partial class Workshop
 
     Border LibraryFooter() => Footer(Label("Bibliothèque locale · Captures réalisées dans Ma Capture uniquement", 11, "#959aac"),
         Btn("Nouvelle capture", Row(Icon(Symbol.Add, 17, Violet), Label("Nouvelle capture", 12, "#6347bc", Bold).Pad(7)),
-            () => ShowBar(Stopwatch.GetTimestamp()), 148, 37, "#efe9ff", "#d7c9f5", 10), 61);
+            NewCapture, 148, 37, "#efe9ff", "#d7c9f5", 10), 61);
 
     UIElement Library()
     {
@@ -226,7 +226,7 @@ sealed partial class Workshop
         return chip;
     }
 
-    void Open(Sample item) { if (LoadRecord(item)) Navigate(true); }
+    void Open(Sample item) => Navigate(true, item);
 
     Image Preview(Sample item) => new()
     {
@@ -303,7 +303,7 @@ sealed partial class Workshop
         Cell(star, 7);
         Button menu = null!;
         menu = IconButton(Symbol.More, "Actions", () => Menu(menu, [("Ouvrir", () => Open(item)), ("Supprimer", () => Delete(item))]), 30, "#75809a");
-        Available(menu, demo);
+        menu.ToolTip = "Actions pour " + item.Title;
         Cell(menu, 8);
         var row = Size(Box(grid, White, 0, "#eceef5"), 0, 58);
         row.Tag = new Entry(item.Id, title, star);
@@ -329,13 +329,90 @@ sealed partial class Workshop
 
     void Delete(Sample item)
     {
-        if (item.Id == 0) { Leave(() => { draft = null; ShowBar(Stopwatch.GetTimestamp()); }); return; }
-        Dialog("Supprimer cette capture ?", "Retirer cette fiche de la bibliothèque de démonstration ?", null,
-            ("Annuler", () => { }, false), ("Supprimer", () =>
+        if (item.Id == 0) { NewCapture(); return; }
+        Leave(() =>
+        {
+            // Après abandon, remettre à l'écran la fiche archivée avant de la proposer.
+            if (editing && draft != item) Render();
+            var target = records.Single(x => x.Id == item.Id);
+            var start = Stopwatch.GetTimestamp();
+            byte[]? bytes = null;
+            try
             {
-                records.RemoveAll(x => x.Id == item.Id);
-                if (draft?.Id == item.Id) { draft = null; dirty = false; }
-                if (editing) Navigate(false); else Render();
-            }, true));
+                if (!demo)
+                {
+                    bytes = editing ? original!.Bytes : archive.Original(target.ImageId!.Value);
+                    archive.Verify(target, bytes);
+                }
+            }
+            catch (Exception ex)
+            {
+                log.Check("suppression", "paire vérifiée", "lecture impossible", false, "fiche choisie", start, cause: ex);
+                Notify("Fiche ou image non vérifiée. Suppression interrompue.");
+                return;
+            }
+
+            var title = target.Title.Length <= 80 ? target.Title : target.Title[..79] + "…";
+            Dialog("Supprimer cette capture ?", demo ? "Retirer cette fiche de la bibliothèque de démonstration ?" :
+                $"« {title} » · {target.Date:dd/MM/yyyy HH:mm:ss}\nLa fiche, son image et ses annotations seront supprimées définitivement.", null,
+                ("Annuler", () =>
+                {
+                    bool ok = records.Contains(target) && (editing
+                        ? draft?.Id == target.Id && FieldsMatch(target) && ImageShown()
+                        : Displayed(list, Matches()));
+                    Exception? error = null;
+                    try { if (!demo) archive.Verify(target, bytes!); }
+                    catch (Exception ex) { ok = false; error = ex; }
+                    log.Check("suppression", "conserver la capture", ok ? "fiche, liens et image conservés" : "état non vérifié",
+                        ok, "confirmation annulée", start, cancelled: true, cause: error);
+                    if (!ok) Notify("Annulation demandée. Impossible de vérifier la capture.");
+                }, false),
+                ("Supprimer", () => RemoveConfirmed(target, bytes), true));
+        });
+    }
+
+    void RemoveConfirmed(Sample target, byte[]? bytes)
+    {
+        long start = Stopwatch.GetTimestamp();
+        bool imageRemoved = false;
+        try
+        {
+            if (!demo)
+            {
+                archive.CheckImage(target.ImageId!.Value, bytes!);
+                archive.DeleteImage(target);
+                imageRemoved = true;
+                archive.DeleteRecord(target);
+            }
+        }
+        catch (Exception ex)
+        {
+            string message = imageRemoved ? "Image supprimée. Suppression de la fiche non confirmée." :
+                "Suppression de l’image non confirmée. La fiche reste dans le catalogue.";
+            log.Check("suppression", "retrait de la paire et des liens", message, false,
+                imageRemoved ? "image supprimée" : "confirmation reçue", start, cause: ex);
+            if (imageRemoved)
+            {
+                ForgetCurrent();
+                if (editing) Navigate(false);
+            }
+            Notify(message);
+            return;
+        }
+        records.Remove(target);
+        ForgetCurrent();
+        if (editing) Navigate(false); else Render();
+        bool ok = records.All(x => x.Id != target.Id) && Displayed(list, Matches());
+        log.Check("suppression", "retrait de la paire et des liens", ok ? "retrait et bibliothèque vérifiés" : "vue incohérente",
+            ok, demo ? "retrait en mémoire" : "image, fiche et liens supprimés", start);
+        Notify(ok ? "Capture supprimée." : "Capture supprimée. Affichage à vérifier.");
+
+        void ForgetCurrent()
+        {
+            if (draft?.Id != target.Id) return;
+            Load(null);
+            original = null;
+            source = "";
+        }
     }
 }
