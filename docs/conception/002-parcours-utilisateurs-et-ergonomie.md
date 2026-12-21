@@ -263,7 +263,14 @@ L’utilisateur peut :
 
 L’édition d’une capture archivée rouvre **le même écran**, sans second éditeur spécialisé.
 
-**[VALIDÉ]** Les miniatures affichent **le dernier état enregistré avec annotations**, les **Favoris** sont accessibles dans les deux vues et la suppression volontaire d'une capture demande **confirmation**. **Aucune sélection multiple en V0** : d'éventuelles cases dans de vieilles images sont une erreur de maquette, pas un besoin. **[À PRÉCISER]** Colonnes définitives, recherche multi-termes, filtres multiples, mémorisation de la vue et éventuel filtre « À classer ». Ces détails ne doivent pas provoquer la création d’un gestionnaire universel d’images.
+**[VALIDÉ]** Les miniatures affichent **le dernier état enregistré avec annotations**, les **Favoris** sont accessibles dans les deux vues et la suppression volontaire d'une capture demande **confirmation**. **Aucune sélection multiple en V0** : d'éventuelles cases dans de vieilles images sont une erreur de maquette, pas un besoin.
+
+**Choix de réalisation MC-009, à éprouver en recette**
+
+- La recherche immédiate ignore les espaces aux extrémités et la casse en français. Elle conserve les accents et les espaces internes. L’expression entière doit apparaître dans un même champ parmi titre, description et commentaire. Catégories et tags ont leurs filtres dédiés.
+- Le résultat vérifie simultanément le texte, un seul tag éventuel et un choix latéral (toutes, favoris, à classer ou une catégorie). « À classer » inclut toutes les fiches sans catégorie, même taguées. « Toutes les captures » lève le seul filtre latéral. Les badges latéraux comptent le catalogue entier.
+- « Réinitialiser » efface tous les critères et revient aux plus récentes. Tri par date de capture ou titre français, puis par ID dans le même sens. Les critères et le tri suivent les changements de vue pendant la séance.
+- Le bouton + crée une catégorie. Le crayon renomme la catégorie choisie. Le menu des tags crée un tag et permet de renommer le tag choisi. Après retrait des espaces aux extrémités, la casse et les accents distinguent les noms. Une virgule sépare deux tags. Dans la fiche, un nom existant est réutilisé. Dans la bibliothèque, une collision dans la même famille est refusée. Renommer conserve les liens et le filtre actif.
 
 ### 9.2 Travail en cours lors de la navigation
 

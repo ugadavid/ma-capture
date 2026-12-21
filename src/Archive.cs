@@ -99,6 +99,52 @@ sealed class Archive(string directory)
         return names.Order().ToArray();
     }
 
+    internal void SaveName(bool tags, string? previous, string name)
+    {
+        string table = tags ? "Tags" : "Categories";
+        using var db = Open("catalogue");
+        using var tx = db.BeginTransaction();
+        using var sql = db.CreateCommand();
+        sql.Transaction = tx;
+        sql.Parameters.AddWithValue("$name", name);
+        if (previous != null) sql.Parameters.AddWithValue("$previous", previous);
+        sql.CommandText = previous == null
+            ? $"INSERT INTO {table}(nom) VALUES($name) RETURNING id"
+            : $"UPDATE {table} SET nom=$name WHERE nom=$previous RETURNING id";
+        if (sql.ExecuteScalar() is not long id) throw new InvalidDataException();
+        sql.CommandText = $"SELECT id FROM {table} WHERE nom=$name";
+        if (!id.Equals(sql.ExecuteScalar())) throw new InvalidDataException();
+        tx.Commit();
+    }
+
+    static bool ReadFavorite(SqliteCommand sql)
+    {
+        sql.CommandText = "SELECT favori FROM Captures WHERE id=$id AND image_id=$image";
+        return sql.ExecuteScalar() switch { 0L => false, 1L => true, _ => throw new InvalidDataException() };
+    }
+
+    internal bool Favorite(Sample item, bool toggle = false)
+    {
+        using var db = Open("catalogue");
+        using var sql = db.CreateCommand();
+        sql.Parameters.AddWithValue("$id", item.Id);
+        sql.Parameters.AddWithValue("$image", item.ImageId);
+        if (toggle)
+        {
+            using var tx = db.BeginTransaction();
+            sql.Transaction = tx;
+            sql.Parameters.AddWithValue("$before", item.Favorite);
+            sql.CommandText = """
+                UPDATE Captures SET favori=1-favori
+                WHERE id=$id AND image_id=$image AND favori=$before
+                """;
+            if (sql.ExecuteNonQuery() != 1 || ReadFavorite(sql) == item.Favorite) throw new InvalidDataException();
+            tx.Commit();
+            sql.Transaction = null;
+        }
+        return ReadFavorite(sql);
+    }
+
     internal List<Sample> Library()
     {
         using var db = Open("catalogue");

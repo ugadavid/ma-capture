@@ -3,12 +3,12 @@ namespace MaCapture;
 sealed partial class Workshop
 {
     readonly List<Sample> records = [];
-    readonly HashSet<string> added = new(StringComparer.CurrentCultureIgnoreCase);
-    string[] Categories => records.Select(x => x.Category).Where(x => x != "").Concat(added).Distinct().Order().ToArray();
+    readonly HashSet<string> demoCategories = [], demoTags = [];
     string filter = "", search = "", tag = "", sort = "Date (récent)";
     bool list;
     Border results = null!;
-    TextBlock count = null!;
+    TextBlock count = null!, favoritesCount = null!;
+    Button reset = null!;
     TextBox searchField = null!;
     Button mosaicButton = null!, listButton = null!;
     int Columns => Breakpoint(LayoutWidth) + 2;
@@ -63,18 +63,31 @@ sealed partial class Workshop
         if (list) viewport.ScrollToHorizontalOffset(scrollX);
     }
 
-    void Pending(Control control)
+    void Query(string action, bool rebuild = false)
     {
-        if (demo) return;
-        control.IsEnabled = false;
-        control.Opacity = .82;
-        control.ToolTip = $"{System.Windows.Automation.AutomationProperties.GetName(control)} · prévu avec MC-009";
-        ToolTipService.SetShowOnDisabled(control, true);
+        long start = Stopwatch.GetTimestamp();
+        int reads = archive.OriginalReads;
+        if (rebuild) Render(); else Populate();
+        anchorId = 0;
+        scrollX = scrollY = 0;
+        viewport?.ScrollToHome();
+        VerifyQuery(action, start, reads);
+    }
+
+    void VerifyQuery(string action, long start, int reads)
+    {
+        var expected = Matches();
+        bool ok = Displayed(list, expected) && archive.OriginalReads == reads;
+        log.Check(action, $"{expected.Length} fiches ordonnées", ok ? "résultats et compteurs vérifiés" : "affichage incohérent",
+            ok, "requête appliquée", start, component: "Bibliothèque");
+        if (!ok) Notify("Impossible de vérifier les résultats. Réinitialise les filtres.");
+        else toast.Visibility = Visibility.Collapsed;
     }
 
     Sample[] Matches()
     {
-        if (!demo) return records.OrderByDescending(x => x.Date).ThenByDescending(x => x.Id).ToArray();
+        string term = search.Trim();
+        bool Found(string value) => value.Contains(term, StringComparison.CurrentCultureIgnoreCase);
         IEnumerable<Sample> items = records.Where(x => filter switch
         {
             "" => true,
@@ -82,13 +95,13 @@ sealed partial class Workshop
             "-" => x.Category == "",
             _ => x.Category == filter[1..]
         }).Where(x => tag == "" || x.Keywords.Contains(tag))
-          .Where(x => string.Join(" ", x.Title, x.Description, x.Comment, x.Category, x.Tags).Contains(search.Trim(), StringComparison.CurrentCultureIgnoreCase));
+          .Where(x => Found(x.Title) || Found(x.Description) || Found(x.Comment));
         return (sort switch
         {
-            "Titre (A → Z)" => items.OrderBy(x => x.Title),
-            "Titre (Z → A)" => items.OrderByDescending(x => x.Title),
-            "Date (ancien)" => items.OrderBy(x => x.Date),
-            _ => items.OrderByDescending(x => x.Date)
+            "Titre (A → Z)" => items.OrderBy(x => x.Title).ThenBy(x => x.Id),
+            "Titre (Z → A)" => items.OrderByDescending(x => x.Title).ThenByDescending(x => x.Id),
+            "Date (ancien)" => items.OrderBy(x => x.Date).ThenBy(x => x.Id),
+            _ => items.OrderByDescending(x => x.Date).ThenByDescending(x => x.Id)
         }).ToArray();
     }
 
@@ -103,26 +116,36 @@ sealed partial class Workshop
         void FilterButton(string key, Symbol icon, string label, int n, bool category = false)
         {
             bool active = filter == key;
-            var badge = Box(Label(n.ToString(), 10, active ? "#653ccb" : "#7a8195", Heavy), active ? "#dcd2ff" : "#edf0f7", 8);
+            var number = Label(n.ToString(), 10, active ? "#653ccb" : "#7a8195", Heavy);
+            if (key == "*")
+            {
+                favoritesCount = number;
+                System.Windows.Automation.AutomationProperties.SetAutomationId(number, "total-favoris");
+            }
+            var badge = Box(number, active ? "#dcd2ff" : "#edf0f7", 8);
             badge.Padding = new(6, 2, 6, 2);
             badge.VerticalAlignment = VerticalAlignment.Center;
             var text = Label(label, sidebarWidth < 190 ? 10 : category ? 11.5 : 12, active ? "#5638b9" : "#465471", category && !active ? FontWeights.Normal : Semi);
             var contents = Docked(Dock.Left, Icon(icon, category ? 17 : 18, active ? Violet : "#64718f").Pad(0, 0, category ? 7 : 9), Docked(Dock.Right, badge, text));
-            var button = Btn(label, contents, () => { filter = key; Render(); }, 0, category ? 32 : 38, active ? "#ede7ff" : "Transparent");
+            var button = Btn(label, contents, () => { filter = key; Query("filtre latéral", true); }, 0, category ? 32 : 38, active ? "#ede7ff" : "Transparent");
             button.Padding = new(sidebarWidth < 190 ? 4 : 9, 0, 4, 0);
             button.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             button.ToolTip = $"{label} · {n}";
-            Pending(button);
             side.Children.Add(button.Pad(0, 0, 0, category ? 3 : 4));
         }
         FilterButton("", Symbol.Grid, "Toutes les captures", records.Count);
         FilterButton("*", Symbol.Star, "Favoris", records.Count(x => x.Favorite));
         FilterButton("-", Symbol.Unfiled, "À classer", records.Count(x => x.Category == ""));
-        var add = Btn("Nouvelle catégorie", Icon(Symbol.Add, 17, Violet), AddCategory, 25, 25, White, Edge, 8);
-        Pending(add);
+        var add = Btn("Nouvelle catégorie", Icon(Symbol.Add, 17, Violet), () => EditName(false), 25, 25, White, Edge, 8);
+        add.ToolTip = "Nouvelle catégorie";
+        var actions = Row();
+        if (filter.StartsWith(':'))
+            actions.Children.Add(IconButton(Symbol.Pencil, "Renommer la catégorie", () => EditName(false, filter[1..]), 25, Violet).Pad(0, 0, 3));
+        actions.Children.Add(add);
         side.Children.Add(Size(Box(null, "#e7e9f2"), 0, 1).Pad(0, 9));
-        side.Children.Add(Docked(Dock.Right, add, Label("CATÉGORIES", 11, Ink, Bold)).Pad(7, 14, 7, 11));
-        foreach (var category in Categories) FilterButton(":" + category, Symbol.Folder, category, records.Count(x => x.Category == category), true);
+        side.Children.Add(Docked(Dock.Right, actions, Label("CATÉGORIES", 11, Ink, Bold)).Pad(7, 14, 7, 11));
+        foreach (var category in SavedNames(false) ?? UsedNames(false))
+            FilterButton(":" + category, Symbol.Folder, category, records.Count(x => x.Category == category), true);
         var note = Label("Les catégories ne sont pas hiérarchiques.", 10, "#9da3b1");
         note.TextWrapping = TextWrapping.Wrap;
         var foot = Stack(Size(Box(null, "#ebedf5"), 0, 1), Docked(Dock.Left, Icon(Symbol.Folder, 14, "#9da3b1").Pad(0, 0, 7), note).Pad(9, 12, 9, 12));
@@ -133,22 +156,42 @@ sealed partial class Workshop
         mosaicButton = Btn("Mosaïque", "", () => Switch(false), 97, 34);
         listButton = Btn("Liste", "", () => Switch(true), 68, 34);
         var toggle = Box(Row(mosaicButton, listButton.Pad(2)), "#fafaff", 11, "#dce0ed", 3);
-        searchField = Input("Recherche", search, "Rechercher (titre, tags, commentaire...)");
-        searchField.TextChanged += (_, _) => { search = searchField.Text; Populate(); };
+        searchField = Input("Recherche", search, "Rechercher (titre, description, commentaire…)");
+        searchField.ToolTip = "Titre, description ou commentaire · accents pris en compte";
+        // Résultats immédiats, un seul diagnostic à la fin de la saisie.
+        long searchStart = 0;
+        int reads = 0;
+        searchField.TextChanged += (_, _) =>
+        {
+            if (searchStart == 0) { searchStart = Stopwatch.GetTimestamp(); reads = archive.OriginalReads; }
+            search = searchField.Text;
+            Populate();
+            viewport?.ScrollToHome();
+        };
+        void CheckSearch()
+        {
+            if (searchStart == 0 || !searchField.IsVisible) return;
+            VerifyQuery("recherche", searchStart, reads);
+            searchStart = 0;
+        }
+        searchField.LostKeyboardFocus += (_, _) => CheckSearch();
+        searchField.KeyDown += (_, e) => { if (e.Key == Key.Enter) CheckSearch(); };
         var find = Field(Docked(Dock.Left, Icon(Symbol.Search, 18, "#78849b").Pad(0, 0, 6), searchField), 40, White);
         find.VerticalAlignment = VerticalAlignment.Center;
-        var tags = records.SelectMany(x => x.Keywords).Distinct().Order().ToList();
-        if (!tags.Contains(tag)) tag = "";
-        const string all = "Tous les tags";
-        var tagChoice = Choice("Tags", tag == "" ? all : tag, [all, .. tags], val => { tag = val == all ? "" : val; Populate(); }, 125, 40, Symbol.Filter);
-        var order = Choice("Tri", sort, ["Date (récent)", "Date (ancien)", "Titre (A → Z)", "Titre (Z → A)"], val => { sort = val; Populate(); }, 125, 40, Symbol.Sort);
-        Pending(searchField);
-        Pending(tagChoice);
-        Pending(order);
+        var tagChoice = TagFilter();
+        var order = Choice("Tri", sort, ["Date (récent)", "Date (ancien)", "Titre (A → Z)", "Titre (Z → A)"], val => { sort = val; Query("tri"); }, 125, 40, Symbol.Sort);
         var choices = Row(tagChoice, order.Pad(10));
         var controls = Docked(Dock.Left, toggle.Pad(1, 0, 10), find);
         Panel top = LayoutWidth <= 930 ? Stack(controls, choices.Pad(1, 6)) : Docked(Dock.Right, choices.Pad(10, 0, 1), controls);
         count = Label("", 11, "#9499ad");
+        reset = Btn("Réinitialiser", Label("Réinitialiser", 11, Violet, Bold), () =>
+        {
+            filter = tag = search = "";
+            sort = "Date (récent)";
+            Query("réinitialisation", true);
+            searchField.Focus();
+        }, 90, 22);
+        reset.ToolTip = "Toutes les captures, sans filtre, les plus récentes d’abord";
         results = Box(null, "Transparent");
         Populate();
         viewport = Scroll(results, list);
@@ -159,13 +202,15 @@ sealed partial class Workshop
             results.SetBinding(FrameworkElement.WidthProperty, new System.Windows.Data.Binding(nameof(ScrollViewer.ViewportWidth)) { Source = viewport });
         }
         viewport.Loaded += RestorePosition;
-        var body = Docked(Dock.Top, top, count.Pad(2, 10, 0, 9), viewport).Pad(15, 13, 15, list ? 16 : 18);
+        var summary = Size(Docked(Dock.Right, reset, count.Pad(2)), 0, 33);
+        var body = Docked(Dock.Top, top, summary, viewport).Pad(15, 13, 15, list ? 16 : 18);
         return Docked(Dock.Left, sidebar, body);
     }
 
     void Populate()
     {
         var items = Matches();
+        reset.Visibility = filter == "" && search == "" && tag == "" && sort == "Date (récent)" ? Visibility.Collapsed : Visibility.Visible;
         count.Text = $"{items.Length} résultat{(items.Length > 1 ? "s" : "")} · Vue {(list ? "liste" : "mosaïque")}" + (demo ? " · Démonstration interactive" : "");
         void Style(Button b, Symbol icon, string name, bool on)
         {
@@ -177,7 +222,7 @@ sealed partial class Workshop
         Style(listButton, Symbol.List, "Liste", list);
         if (items.Length == 0)
         {
-            var empty = Label(demo ? "Aucune capture ne correspond à cette recherche.\nEssaie un autre filtre ou mot-clé." : "Aucune capture dans la bibliothèque.", 12, "#8893a6");
+            var empty = Label(records.Count > 0 ? "Aucune capture ne correspond à cette recherche.\nEssaie un autre filtre ou mot-clé." : "Aucune capture dans la bibliothèque.", 12, "#8893a6");
             empty.TextAlignment = TextAlignment.Center;
             var emptyPanel = Size(Box(empty, White, 12, Edge), 0, 160);
             emptyPanel.VerticalAlignment = Top;
@@ -215,7 +260,9 @@ sealed partial class Workshop
     {
         Main.UpdateLayout();
         if (!Main.IsVisible || !results.IsVisible || results.ActualWidth <= 0 || results.ActualHeight <= 0) return false;
-        if (!count.Text.Contains(table ? "Vue liste" : "Vue mosaïque")) return false;
+        if (!count.Text.Contains(table ? "Vue liste" : "Vue mosaïque") ||
+            !count.Text.StartsWith($"{expected.Length} résultat") || !favoritesCount.IsVisible ||
+            favoritesCount.Text != records.Count(x => x.Favorite).ToString()) return false;
         if (expected.Length == 0) return results.Child is Border { Child: TextBlock { IsVisible: true } } &&
             count.Text.StartsWith("0 résultat");
         Panel? panel = table ? (results.Child as Border)?.Child as StackPanel : results.Child as Grid;
@@ -281,16 +328,38 @@ sealed partial class Workshop
         var button = Btn(StarText(item), Icon(Symbol.Star, 18, item.Favorite ? "#eda416" : "#96a1b9", item.Favorite), () =>
         {
             var start = Stopwatch.GetTimestamp();
-            int index = records.IndexOf(item);
-            records[index] = item with { Favorite = !item.Favorite };
-            if (draft?.Id == item.Id) draft = records[index];
-            Render();
-            bool ok = records[index].Favorite != item.Favorite && Displayed(list, Matches());
-            log.Check("favori fictif", item.Favorite ? "retrait" : "ajout", ok ? "état et vue relus" : "écart", ok, "fiche mise à jour", start);
-            if (!ok) Notify("Favori modifié en mémoire. Affichage à vérifier.");
+            ignoreRepeatClick = true;
+            bool actual = item.Favorite;
+            Exception? failure = null;
+            string stage = "fiche ciblée";
+            try
+            {
+                actual = demo ? !item.Favorite : archive.Favorite(item, toggle: true);
+                stage = demo ? "état fictif" : "statut persistant relu";
+            }
+            catch (Exception ex)
+            {
+                failure = ex;
+                try { actual = archive.Favorite(item); stage = "statut persistant relu"; }
+                catch { /* Conserver le dernier état vérifié. */ }
+            }
+            if (actual != item.Favorite)
+            {
+                var updated = item with { Favorite = actual };
+                Remember(updated);
+                if (draft?.Id == item.Id) draft = updated;
+                Render();
+            }
+            bool shown = Displayed(list, Matches());
+            bool ok = failure == null && actual != item.Favorite && shown;
+            log.Check(demo ? "favori fictif" : "favori", $"fiche {item.Id} · favori {(!item.Favorite ? 1 : 0)}",
+                $"dernier état connu {(actual ? 1 : 0)} · vue et compteurs {(shown ? "vérifiés" : "incohérents")}",
+                ok, stage, start, cause: failure, component: "Bibliothèque");
+            if (!ok) Notify("Modification du favori non confirmée. Dernier état vérifié affiché.");
+            else toast.Visibility = Visibility.Collapsed;
         }, 30, 28);
         button.ToolTip = StarText(item);
-        Pending(button);
+        System.Windows.Automation.AutomationProperties.SetAutomationId(button, $"favori-{item.Id}");
         return button;
     }
 
@@ -402,6 +471,7 @@ sealed partial class Workshop
         if (item == null)
         {
             string[] headings = ["Aperçu", "Titre", "Catégorie", "Tags", "Date", "Dimension", "Taille", "★"];
+            headings[sort.StartsWith("Titre") ? 1 : 4] += sort is "Titre (A → Z)" or "Date (ancien)" ? " ↑" : " ↓";
             for (int i = 0; i < headings.Length; i++) Cell(Label(headings[i], 11, "#53617e", Heavy), i);
             grid.Height = 40;
             grid.Background = BrushOf("#f6f5fb");
@@ -438,18 +508,109 @@ sealed partial class Workshop
         return row;
     }
 
-    void AddCategory()
+    string[] UsedNames(bool tags) => (tags
+        ? records.SelectMany(x => x.Keywords).Concat(demoTags)
+        : records.Select(x => x.Category).Where(x => x != "").Concat(demoCategories))
+        .Distinct().Order().ToArray();
+
+    Button TagFilter()
     {
-        var input = Input("Nom de la catégorie", "", "Ex. Tutoriels");
-        input.MaxLength = 48;
-        Dialog("Nouvelle catégorie", "Ajoute une catégorie simple, sans hiérarchie.", input,
-            ("Annuler", () => { }, false), ("Ajouter", () =>
+        const string all = "Tous les tags", add = "Nouveau tag…", rename = "Renommer le tag…";
+        string Caption(string name) => name switch
+        {
+            "" => all, all or add or rename => $"« {name} »", _ => name
+        };
+        var caption = Label(Caption(tag), 11, "#4d5a78", Bold);
+        void Select(string name)
+        {
+            tag = name;
+            caption.ToolTip = caption.Text = Caption(name);
+            Query("filtre tag");
+        }
+        void OpenMenu(Button owner)
+        {
+            if (SavedNames(true) is not { } names) return;
+            var options = new List<(string, Action)> { (all, () => Select("")) };
+            foreach (var name in names) options.Add((Caption(name), () => Select(name)));
+            options.Add((add, () => EditName(true)));
+            if (tag != "") options.Add((rename, () => EditName(true, tag)));
+            Menu(owner, options);
+        }
+        caption.ToolTip = caption.Text;
+        return ChoiceButton("Tags", caption, OpenMenu, 125, 40, Symbol.Filter);
+    }
+
+    void EditName(bool tags, string? previous = null)
+    {
+        if (SavedNames(tags) is not { } before) return;
+        string kind = tags ? "tag" : "catégorie";
+        string title = previous == null ? tags ? "Nouveau tag" : "Nouvelle catégorie"
+            : tags ? "Renommer le tag" : "Renommer la catégorie";
+        var input = Input(tags ? "Nom du tag" : "Nom de la catégorie", previous ?? "", tags ? "Ex. Projet" : "Ex. Tutoriels");
+        long start = Stopwatch.GetTimestamp();
+        string action = (previous == null ? "création " : "renommage ") + kind;
+        void Cancel()
+        {
+            bool ok = SavedNames(tags) is { } names && before.SequenceEqual(names) && Displayed(list, Matches());
+            log.Check(action, "noms et vue inchangés", ok ? "état conservé" : "état non confirmé",
+                ok, "dialogue fermé", start, cancelled: true, component: "Bibliothèque");
+            if (!ok) Notify("Annulation demandée. Classement non vérifié.");
+        }
+        void Apply()
+        {
+            string name = input.Text.Trim();
+            string? refusal = name == "" ? "Indique un nom non vide."
+                : tags && name.Contains(',') ? "La virgule sépare les tags. Saisis un seul nom."
+                : !tags && name is Unclassified or "Nouvelle catégorie…" ? "Ce nom est réservé au menu des catégories."
+                : name == previous ? "Le nom est inchangé."
+                : before.Contains(name) ? "Ce nom existe déjà. Choisis un autre nom. Aucune fusion effectuée."
+                : null;
+            if (refusal != null)
             {
-                string name = input.Text.Trim();
-                if (name == "") Notify("Indique un nom de catégorie.");
-                else if (Categories.Contains(name, StringComparer.CurrentCultureIgnoreCase)) Notify("Cette catégorie existe déjà.");
-                else { added.Add(name); Render(); Notify("Catégorie ajoutée pour la démonstration."); }
-            }, true));
+                log.Check(action, "nouveau nom disponible", refusal, false, "validation du nom", start, component: "Bibliothèque");
+                Notify(refusal);
+                return;
+            }
+            try
+            {
+                if (!demo) archive.SaveName(tags, previous, name);
+                else
+                {
+                    var values = tags ? demoTags : demoCategories;
+                    if (previous != null) values.Remove(previous);
+                    values.Add(name);
+                }
+            }
+            catch (Exception ex)
+            {
+                log.Check(action, "nom enregistré", "écriture non confirmée", false, "nom validé", start, cause: ex, component: "Bibliothèque");
+                Notify("Classement non confirmé. Vérifie le catalogue et réessaie.");
+                return;
+            }
+            if (previous != null)
+            {
+                // L'identifiant SQL reste le même. Actualiser aussi la fiche que retrouve l'onglet Édition.
+                for (int i = 0; i < records.Count; i++)
+                {
+                    var item = records[i];
+                    if (tags && item.Keywords.Contains(previous))
+                        records[i] = item with { Tags = string.Join(", ", item.Keywords.Select(t => t == previous ? name : t)) };
+                    if (!tags && item.Category == previous) records[i] = item with { Category = name };
+                    if (draft?.Id == item.Id) draft = records[i];
+                }
+                if (tags) tag = name; else filter = ":" + name;
+            }
+            Render();
+            bool ok = SavedNames(tags) is { } names && names.Contains(name) &&
+                (previous == null || !names.Contains(previous)) && Displayed(list, Matches());
+            log.Check(action, "nom et résultats à jour", ok ? "nom et vue vérifiés" : "relecture incomplète",
+                ok, demo ? "mise à jour fictive" : "transaction validée", start, component: "Bibliothèque");
+            Notify(ok ? "Nom enregistré." : "Nom enregistré. Affichage à vérifier.");
+        }
+        Dialog(title, (previous == null ? "Le nom sera disponible dans les fiches." : "Toutes les fiches associées garderont ce classement.") +
+            " Les majuscules et les accents comptent.", input,
+            ("Annuler", Cancel, false), (previous == null ? "Ajouter" : "Renommer", Apply, true));
+        input.SelectAll();
     }
 
     void Delete(Sample item)

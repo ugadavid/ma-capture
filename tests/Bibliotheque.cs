@@ -56,7 +56,16 @@ static partial class Recette
             Layout();
             Check(Field("Description").Text == $"Fiche {expected[index]}", $"ouverture ID {expected[index]}");
         }
-        Check(Same() && !Field("Recherche").IsEnabled && !All<CheckBox>().Any(), "64 cartes par date puis ID, titres, recherche inactive, aucune case");
+        Check(Same() && Field("Recherche").IsEnabled && !All<CheckBox>().Any(), "64 cartes par date puis ID, titres, recherche active, aucune case");
+        Field("Recherche").Text = "Fiche 63";
+        Layout();
+        Check(Boxes().Select(AutomationProperties.GetAutomationId).SequenceEqual(["capture-63"]), "description seule");
+        Click("Tests");
+        Click("Liste");
+        Check(Boxes().Length == 1 && Field("Recherche").Text == "Fiche 63" && workshop.OriginalReads == 0, "filtre et recherche sans original");
+        Click("Mosaïque");
+        Click("Réinitialiser");
+        Check(Same() && Field("Recherche").IsKeyboardFocused, "retour aux 64 fiches et à la saisie");
         Check(!Find<Image>(Boxes()[0]).Any() && All<Image>().Count() == 63, "aperçu absent isolé");
         Proof("longue");
         View().ScrollToVerticalOffset(760);

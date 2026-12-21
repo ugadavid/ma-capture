@@ -278,7 +278,7 @@ sealed partial class Workshop
 
     string[]? SavedNames(bool tags)
     {
-        if (demo) return tags ? records.SelectMany(x => x.Keywords).Distinct().Order().ToArray() : Categories;
+        if (demo) return UsedNames(tags);
         long start = Stopwatch.GetTimestamp();
         try { return archive.Names(tags); }
         catch (Exception ex)

@@ -97,7 +97,7 @@ Test-Library trois
 Save-Proof mosaique
 $star = Get-ButtonRect 'Ajouter aux favoris' 1
 Invoke-Twice ($star.X+15) ($star.Y+14)
-Assert-Test ((Find-Control 'Recherche') -and !(Find-Control 'Titre')) 'étoile inactive sans ouverture'
+Assert-Test ((Find-Control 'Recherche') -and !(Find-Control 'Titre')) 'étoile sans ouverture'
 $menu = Get-ButtonRect 'Actions' 1
 Invoke-Twice ($menu.X-90) ($menu.Y+15)
 Confirm-Card 2
