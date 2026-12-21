@@ -14,7 +14,6 @@ sealed partial class Workshop
     readonly Border toast = Box(null, "#263a5b", 10, padding: 10);
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(2400) };
     bool editing, exiting;
-    int captureMode = 1;
     Action? cancelDialog;
     IInputElement? priorFocus;
     internal bool BlockNextRender { get; set; } // Banc de recette uniquement.
@@ -102,6 +101,7 @@ sealed partial class Workshop
 
     internal void ShowBar(long start)
     {
+        editing = false;
         Bar.Show();
         Main.Hide();
         Bar.Activate();
@@ -119,13 +119,13 @@ sealed partial class Workshop
         row.Children[0].MouseLeftButtonDown += (_, _) => Bar.DragMove();
         void Divider() => row.Children.Add(Size(Box(null, "#d7e0eb"), 1, 32).Pad(7, 0, 7));
         Divider();
-        string[] labels = ["Plein écran", "Rectangle", "Fenêtre", "Bibliothèque"];
+        string[] labels = [.. Modes, "Bibliothèque"];
         int[] widths = [64, 62, 58, 74];
         for (int i = 0; i < 4; i++)
         {
             if (i == 3) Divider();
             int index = i;
-            bool active = captureMode == i;
+            bool active = i == 1;
             string color = active ? "#1566cc" : i == 3 ? "#166e55" : "#475467";
             var caption = Label(labels[i], 10, color, Semi);
             caption.TextAlignment = TextAlignment.Center;
@@ -134,16 +134,11 @@ sealed partial class Workshop
                 {
                     if (index == 3) Navigate(false);
                     else if (demo) NewSample(index);
-                    else
-                    {
-                        captureMode = index;
-                        var host = (Grid)Bar.Content;
-                        host.Children.Clear();
-                        host.Children.Add(Toolbar());
-                    }
+                    else Capture(index);
                 }, widths[i], 50, White, active ? "#7ab2f5" : "#d9e1ec", 11);
             button.Background = active ? Fade("#e9f4ff", "#d6e9ff") : Fade(White, "#f5f8fc");
-            button.ToolTip = i == 3 ? "Ouvrir la bibliothèque" : demo ? "Ouvrir une capture fictive" : "Sélection uniquement · capture indisponible dans cette alpha";
+            button.ToolTip = i == 3 ? "Ouvrir la bibliothèque" : demo ? "Ouvrir une capture fictive" :
+                i switch { 0 => "Capturer l’écran principal", 1 => "Tracer une zone à capturer", _ => "Choisir une fenêtre" };
             row.Children.Add(button.Pad(i is 1 or 2 ? 5 : 0));
         }
         Divider();
@@ -232,7 +227,7 @@ sealed partial class Workshop
         heading.FontSize = Main.Width <= 930 ? 13 : editing ? 17 : 16;
         heading.FontWeight = editing ? Bold : Heavy;
         var sub = demo ? editing ? draft == null ? "Démonstration" : "800 × 500 px · Démonstration" : "Ma collection locale de démonstration"
-            : editing ? "Capture indisponible dans cette alpha" : "Ma collection locale";
+            : editing ? draft == null ? "Aucune capture en cours" : $"{Dimensions} · {source}" : "Ma collection locale";
         var meta = Stack(heading, Label(sub, editing ? 12 : 11, "#828ca1").Pad(0, 4)).Pad(18, 0, 6);
         meta.VerticalAlignment = VerticalAlignment.Center;
         var head = Size(Box(Docked(Dock.Left, brand, tabs, Docked(Dock.Right, tools, meta)), White, edge: "#dce1ee"), 0, 74);
@@ -262,11 +257,13 @@ sealed partial class Workshop
         timer.Start();
     }
 
-    void Dialog(string title, string message, TextBox? input, params (string name, Action apply, bool primary)[] choices)
+    void Dialog(string title, string message, TextBox? input, params (string name, Action? apply, bool primary)[] choices)
     {
         var actions = Row();
         actions.HorizontalAlignment = Right;
-        var body = Stack(Label(title, 15, "#263248", Bold), Label(message, 13, "#6d7890").Pad(0, 14, 0, 14));
+        var explanation = Label(message, 13, "#6d7890");
+        explanation.TextWrapping = TextWrapping.Wrap;
+        var body = Stack(Label(title, 15, "#263248", Bold), explanation.Pad(0, 14, 0, 14));
         if (input != null) body.Children.Add(Field(input).Pad(0, 0, 0, 12));
         body.Children.Add(actions);
         var panel = Size(Box(body, White, 16, padding: 23), 440, 0);
@@ -287,8 +284,11 @@ sealed partial class Workshop
         }
         foreach (var choice in choices)
         {
-            if (choice.name == "Annuler") cancelDialog = () => Finish(choice.apply);
-            actions.Children.Add(ActionButton(choice.name, () => Finish(choice.apply), choice.primary).Pad(7));
+            void Choose() { if (choice.apply != null) Finish(choice.apply); }
+            if (choice.name == "Annuler") cancelDialog = Choose;
+            var button = ActionButton(choice.name, Choose, choice.primary);
+            Available(button, choice.apply != null);
+            actions.Children.Add(button.Pad(7));
         }
         page.IsHitTestVisible = false;
         root.Children.Add(overlay);

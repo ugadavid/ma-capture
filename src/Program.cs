@@ -19,8 +19,8 @@ static class Program
         {
             var workshop = new Workshop(demo, new Journal(profile, demo));
             app.MainWindow = workshop.Bar;
-            workshop.ShowBar(start);
             splash.Close();
+            workshop.Start(start);
         }
         if (demo && args.Contains("--preview"))
         {

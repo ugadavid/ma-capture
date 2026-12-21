@@ -17,7 +17,7 @@ sealed partial class Workshop
     {
         if (active) return;
         control.IsEnabled = false;
-        control.ToolTip = "Indisponible sans capture · exemples avec -Demo";
+        control.ToolTip = "Indisponible dans cette vue · exemples avec -Demo";
         ToolTipService.SetShowOnDisabled(control, true);
     }
 
@@ -51,7 +51,7 @@ sealed partial class Workshop
 
     bool Save()
     {
-        if (draft == null) return false;
+        if (!demo || draft == null) return false;
         long start = Stopwatch.GetTimestamp();
         var copy = draft.Id == 0 ? draft with { Id = nextId++ } : draft;
         int index = records.FindIndex(x => x.Id == copy.Id);
@@ -66,6 +66,7 @@ sealed partial class Workshop
     void Leave(Action next)
     {
         if (!editing || !dirty || draft == null) { next(); return; }
+        if (!demo) { ConfirmDiscard(next); return; }
         var before = draft;
         string title = titleField.Text;
         Dialog("Modifications non enregistrées", "Souhaites-tu enregistrer la capture avant de poursuivre ?", null,
@@ -93,7 +94,7 @@ sealed partial class Workshop
             if (primary) row.Children.Add(Label(" (Ctrl + S)", 10, color, Semi));
             if (symbol == Symbol.Export) row.Children.Add(Label("⌄", 17, color).Pad(8));
             var b = Btn(name, row, click, w, 40, primary ? "#f1eaff" : White, primary ? "#9c76f1" : "#d5dbeb", 11);
-            Available(b, draft != null);
+            Available(b, draft != null && demo);
             return b;
         }
         void Simulate() => Notify("Démonstration · aucun fichier créé, aucune image copiée.");
@@ -163,7 +164,7 @@ sealed partial class Workshop
         {
             var b = Btn(name, "", () => { tool = name; PaintTools(); picture.Cursor = name == "Sélection" ? Cursors.Arrow : Cursors.Cross; }, 0, 43, radius: 10);
             b.ToolTip = name;
-            Available(b, draft != null);
+            Available(b, draft != null && demo);
             options.Children.Add(b.Pad(0, 0, 0, 3));
             buttons.Add(b);
         }
@@ -186,12 +187,12 @@ sealed partial class Workshop
                 colorChoice = color; Highlight();
                 if (selected >= 0 && draft != null) ChangeMarks(draft.Marks.Select((m, i) => i == selected ? m with { Color = color } : m).ToArray());
             }, 21, 21, White, Edge, 7);
-            Available(b, draft != null);
+            Available(b, draft != null && demo);
             palette.Children.Add(b.Pad(0, 0, 3, 3));
         }
         Highlight();
         var widths = Choice("Épaisseur", $"{thickness} px", ["2 px", "4 px", "7 px"], val => thickness = val[0] - '0', 0, 37);
-        Available(widths, draft != null);
+        Available(widths, draft != null && demo);
         options.Children.Add(Size(Box(null, "#edf0f7"), 0, 1).Pad(0, 8, 0, 13));
         if (!tiny) options.Children.Add(Label("Couleur", 11, "#43516a", Bold).Pad(7));
         options.Children.Add(palette.Pad(tiny ? 7 : 5, 7, 0, 12));
@@ -208,7 +209,7 @@ sealed partial class Workshop
     {
         var b = Btn(name, Icon(symbol, 19, history ? "#6b5cb0" : "#364d71"), action, history ? 42 : 36, history ? 34 : 36, history ? "#f7f6fd" : "#f9f9fe", history ? null : "#e2e5f0", 10);
         b.ToolTip = name;
-        Available(b, draft != null);
+        Available(b, draft != null && (demo || symbol is Symbol.Minus or Symbol.Plus or Symbol.Fit));
         return b;
     }
 
@@ -219,7 +220,7 @@ sealed partial class Workshop
         TextBox Entry(string name, string? value, string hint, Action<string> update, bool multi = false)
         {
             var input = Input(name, value ?? "", hint, multi);
-            Available(input, draft != null);
+            Available(input, draft != null && (demo || name == "Titre"));
             input.TextChanged += (_, _) => update(input.Text);
             return input;
         }
@@ -233,7 +234,7 @@ sealed partial class Workshop
         const string none = "Non classée";
         var category = Choice("Catégorie", string.IsNullOrEmpty(draft?.Category) ? none : draft.Category, [none, .. Categories],
             value => Modify(draft! with { Category = value == none ? "" : value }));
-        Available(category, draft != null);
+        Available(category, draft != null && demo);
         Add("Catégorie", category);
         var chips = new WrapPanel();
         void Tags()
@@ -250,10 +251,12 @@ sealed partial class Workshop
         var details = Stack(Label("Informations sur la capture", 13, "#3c4663", Bold));
         void Detail(string key, string? value) => details.Children.Add(Docked(Dock.Right, Label(draft == null ? "—" : value!, 12, Ink, Bold), Label(key, 12, "#718099")).Pad(0, 15));
         Detail("Date et heure", draft?.Date.ToString("dd/MM/yyyy HH:mm"));
-        Detail("Dimensions", "800 × 500 px");
-        Detail("Source", "Capture simulée");
-        Detail("Calques", "Image + annotations");
-        var note = Label(draft == null ? "Aucune capture en cours" : "L’image originale reste intacte. La bibliothèque conserve uniquement les captures enregistrées.", 12, "#718099");
+        Detail("Dimensions", Dimensions);
+        Detail("Source", demo ? "Capture simulée" : source);
+        Detail("Calques", demo ? "Image + annotations" : "Image originale");
+        var note = Label(draft == null ? "Aucune capture en cours" : demo ?
+            "L’image originale reste intacte. La bibliothèque conserve uniquement les captures enregistrées." :
+            "Le PNG seul est protégé. Le titre reste en mémoire. L’archivage est indisponible.", 12, "#718099");
         note.TextWrapping = TextWrapping.Wrap;
         details.Children.Add(note.Pad(0, 20));
         var tabs = new UniformGrid { Rows = 1 };

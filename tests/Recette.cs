@@ -136,6 +136,27 @@ static class Recette
     static void Main()
     {
         Directory.CreateDirectory(Output);
+        foreach (double scale in new[] { 1.0, 1.5 })
+        {
+            var zone = ScreenCapture.Region(new(420, 345), new(30, 45), 1920, 1080);
+            Check(zone == new Int32Rect(30, 45, 390, 300) &&
+                ScreenCapture.Frame(zone, scale) == new Rect(30 / scale, 45 / scale, 390 / scale, 300 / scale),
+                $"cadre physique vers WPF {scale:P0} synthétique");
+        }
+        Check(ScreenCapture.Region(new(0, 0), new(1919, 1079), 1920, 1080) == new Int32Rect(0, 0, 1920, 1080) &&
+            ScreenCapture.Region(new(3, 5), new(3, 5), 1920, 1080).IsEmpty, "bords et zone vide");
+        var pixel = BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgr24, null, new byte[] { 10, 20, 30 }, 3);
+        var path = Path.Combine(Output, Path.GetRandomFileName());
+        var png = WorkingPng.Protect(path, pixel);
+        try { WorkingPng.Protect(path, pixel); throw new Exception("écrasement"); }
+        catch (IOException) { Check(png.Unchanged(path), "création exclusive"); }
+        try
+        {
+            WorkingPng.Open(path, BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgr24, null, new byte[] { 10, 20, 31 }, 3));
+            throw new Exception("écart silencieux");
+        }
+        catch (InvalidDataException) { Check(true, "écart d’un canal détecté après décodage"); }
+        png.Discard(path);
         var app = MaCapture.Program.Setup();
         window = MaCapture.Program.Splash(true);
         window.Show();

@@ -20,6 +20,14 @@ sealed partial class Workshop
             zoomLabel.Text = $"{Math.Round(zoom * 100)} %";
             picture.Width = Math.Max(100, viewport.ViewportWidth - 24) * zoom;
             picture.Height = picture.Width * 5 / 8;
+            if (original != null)
+            {
+                var image = original.Image;
+                double fit = Math.Min(Math.Max(1, viewport.ActualWidth - 24) / image.PixelWidth,
+                    Math.Max(1, viewport.ActualHeight - 24) / image.PixelHeight);
+                picture.Width = image.PixelWidth * fit * zoom;
+                picture.Height = image.PixelHeight * fit * zoom;
+            }
         }
         var scale = Row(Mini(Symbol.Minus, "Zoom arrière", () => Resize(zoom - .2)),
             Mini(Symbol.Plus, "Zoom avant", () => Resize(zoom + .2)).Pad(5),
@@ -49,20 +57,29 @@ sealed partial class Workshop
         }
         else
         {
-            picture.Source = Samples.Picture(draft, selected);
+            picture.Source = demo ? Samples.Picture(draft, selected) : original!.Image;
             Shadow(picture, 14, 3, .15);
             viewport.Content = picture.Pad(12, 12, 12, 12);
             viewport.HorizontalContentAlignment = HorizontalAlignment.Center;
             viewport.VerticalContentAlignment = VerticalAlignment.Center;
-            viewport.ScrollChanged += (_, e) => { if (e.ViewportWidthChange != 0) Resize(zoom); };
-            Gestures();
+            if (demo)
+            {
+                viewport.ScrollChanged += (_, e) => { if (e.ViewportWidthChange != 0) Resize(zoom); };
+                Gestures();
+            }
+            else viewport.SizeChanged += (_, _) => Resize(zoom);
         }
         return Docked(Dock.Top, bar, area);
     }
 
     void ChangeMarks(Mark[] marks)
     {
-        undo.Add(draft!.Marks);
+        if (draft!.Marks.SequenceEqual(marks))
+        {
+            picture.Source = Samples.Picture(draft, selected);
+            return;
+        }
+        undo.Add(draft.Marks);
         if (undo.Count > 30) undo.RemoveAt(0);
         redo.Clear();
         Modify(draft with { Marks = marks });
@@ -82,6 +99,7 @@ sealed partial class Workshop
 
     void EditorKeys(KeyEventArgs e)
     {
+        if (!demo) return;
         bool ctrl = Keyboard.Modifiers == ModifierKeys.Control;
         if (ctrl && e.Key == Key.S) Save();
         else if (Keyboard.FocusedElement is TextBox) return;

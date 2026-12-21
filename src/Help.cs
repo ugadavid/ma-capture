@@ -112,20 +112,23 @@ sealed partial class Workshop
             {
                 case 0:
                     Paragraph("Ma Capture réunit les outils pour annoter et retrouver tes captures. Depuis le bandeau, ouvre Bibliothèque. Passe de Mosaïque à Liste, puis à Édition. Nouvelle capture ramène au bandeau depuis la bibliothèque.");
-                    Paragraph("En mode normal, la bibliothèque est vide. Plein écran, Rectangle et Fenêtre changent seulement la sélection.");
+                    Paragraph("Sur l’écran principal, trace un rectangle dans un sens ou l’autre, clique sur une fenêtre dégagée ou prends tout l’écran en mode normal. La capture des pixels visibles s’ouvre directement dans Édition.");
+                    Paragraph("Seul le PNG provisoire est protégé. À la relance, Annuler garde l’image ouverte. Ne pas enregistrer la supprime. Le titre modifiable reste en mémoire. Bibliothèque vide, archivage et annotations indisponibles.");
                     Paragraph("Avec -Demo, ouvre une vignette ou un titre, essaie les outils et modifie la fiche. Enregistrer garde cet exemple en mémoire jusqu’à la fermeture. La relance réinitialise les dix exemples.");
-                    Paragraph("Cette alpha ne capture pas le bureau. Aucun export, aucune copie d’image ni sauvegarde sur disque. Le diagnostic local est actif.");
+                    Paragraph("La démo ne capture jamais le bureau. Aucun export ni copie d’image dans cette alpha. Le diagnostic local est actif.");
                     break;
                 case 1:
+                    Paragraph("Depuis le bandeau, clique sur un mode pour lancer la prise. Échap ou clic droit annule la sélection. Dans l’éditeur, utilise +, − ou Adapter pour ajuster la vue.");
                     Paragraph("F1 ouvre cette aide. Utilise 1 à 4 ou le pavé numérique pour choisir une rubrique. Tab avance, Maj + Tab recule. Échap annule le signalement ou ferme l’aide. Aucun raccourci global.");
                     Paragraph("Déplace la fenêtre par son en-tête. Un double-clic l’agrandit ou la restaure. Fais glisser la séparation à gauche de Documentation pour ajuster sa largeur.");
                     Paragraph("En démonstration, clique sur une étoile pour modifier les favoris. Dans Édition, glisse sur l’image pour tracer ou déplacer. Texte pose un exemple. Ctrl + S conserve la fiche en mémoire.");
-                    Paragraph("Hors des champs de saisie, Ctrl + Z annule un tracé, Ctrl + Y le rétablit et Suppr retire la forme sélectionnée.");
+                    Paragraph("En démo, hors des champs de saisie, Ctrl + Z annule un tracé, Ctrl + Y le rétablit et Suppr retire la forme sélectionnée.");
                     break;
                 case 2:
                     Paragraph($"Ma Capture · {Journal.Version}\nMode {log.Mode}\nConstruction du {Journal.Built} UTC\nRévision Git des sources\n{Journal.Revision}");
                     break;
                 case 3:
+                    Paragraph("Les composants Windows User32, DWM et GDI repèrent les fenêtres et lisent les pixels visibles. WPF écrit et décode le PNG local.");
                     Paragraph($"Trucabule · interface et tracés SVG issus de la maquette Ma Capture. Segoe UI et Tahoma sont fournies par Windows sous licence Microsoft. C# et .NET {Environment.Version} avec WPF assurent les fenêtres et le dessin vectoriel. Code source .NET et WPF sous licence MIT, environnement Microsoft installé localement.");
                     var events = log.Read();
                     ButtonLine("Quelque chose n’a pas fonctionné", Report, true);

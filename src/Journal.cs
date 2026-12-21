@@ -15,7 +15,7 @@ internal sealed class Journal
     internal static readonly string Version = Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
     static string Metadata(string key) => Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(x => x.Key == key).Value!;
     internal static readonly string Revision = Metadata("Sources"), Built = Metadata("UTC");
-    internal readonly string DirectoryPath, Mode;
+    internal readonly string DirectoryPath, Mode, WorkPath;
     readonly Queue<string> buffer = new();
     static readonly JsonSerializerOptions Json = new() { Encoder = JavaScriptEncoder.Create(UnicodeRanges.BasicLatin, UnicodeRanges.Latin1Supplement, UnicodeRanges.GeneralPunctuation) };
     readonly string session = DateTime.UtcNow.Ticks.ToString("x");
@@ -31,7 +31,9 @@ internal sealed class Journal
     {
         if (!Regex.IsMatch(profile, @"\A[a-zA-Z0-9_-]{1,32}\z")) profile = "local";
         Mode = demo ? "Démonstration" : "Normal";
-        DirectoryPath = Path.Combine(testRoot ?? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        var root = testRoot ?? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        WorkPath = Path.Combine(root, "McSkys", "MaCapture", "profil-" + profile, "travail", "capture-en-cours.png");
+        DirectoryPath = Path.Combine(root,
             "McSkys", "Logs", "MaCapture", "profil-" + profile, demo ? "demo" : "normal");
     }
 
