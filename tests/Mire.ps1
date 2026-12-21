@@ -40,7 +40,11 @@ function Find-Control($name) {
 }
 function Start-TestApp {
     $script:process = & .\MaCapture.ps1 -Profil $profileName -Demo:$Demo
-    Wait-Paint 1200
+    for ($i=0; $i -lt 50 -and !$process.HasExited; $i++) {
+        Wait-Paint 180
+        if ((Find-Control 'Rectangle') -or (Find-Control 'Capture retrouvée') -or (Find-Control 'Retour au bandeau')) { break }
+    }
+    Wait-Paint
     Assert-Test (!$process.HasExited -and (Get-AppWindow)) "processus $($process.Id)"
     Send-TestKey 112
     Send-TestKey 51

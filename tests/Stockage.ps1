@@ -57,6 +57,8 @@ try {
 Send-TestKey 83 -Ctrl
 Confirm-Clean
 Test-Archive verifier 2 2
+$imageDb = Join-Path (Split-Path $dir) 'images.db'
+$hashBefore = (Get-FileHash $imageDb).Hash
 Press-Control 'Fermer'
 Assert-Test ($process.WaitForExit(2500)) 'fermeture normale'
 Start-TestApp
@@ -109,6 +111,31 @@ Test-Archive verifier 2 2 h
 Press-Control 'Bibliothèque'
 Press-Control 'Ouvrir h'
 Assert-Test ((Find-Control 'h') -and !(Test-Path $json)) 'titre enregistré sans rappel tardif'
+Press-Control 'Titre'
+Send-TestKey 65 -Ctrl
+Send-TestKey 74
+Press-Control 'Bibliothèque'
+Press-Control 'Ne pas enregistrer'
+$second = (Get-Content "$out\prise2.json" -Raw | ConvertFrom-Json).titre
+Press-Control "Ouvrir $second"
+Wait-Paint 500
+Assert-Test ((Find-Control $second) -and !(Test-Path $json)) 'aucune contamination de la fiche suivante'
+Press-Control 'Titre'
+Send-TestKey 65 -Ctrl
+Send-TestKey 75
+Press-Control 'Bibliothèque'
+Press-Control 'Enregistrer'
+Confirm-Clean
+Assert-Test ((Find-Control 'Ouvrir k') -and (Find-Control 'Ouvrir h')) 'enregistrement par la modale puis navigation'
+Press-Control 'Ouvrir k'
+Press-Control 'Titre'
+$inputTitle = (Get-AppWindow).FindAll([TreeScope]::Descendants,[PropertyCondition]::new([AutomationElement]::NameProperty,'Titre')) |
+    Where-Object { $_.Current.ControlType -eq [ControlType]::Edit } | Select-Object -First 1
+$inputTitle.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern).SetValue($second)
+Send-TestKey 83 -Ctrl
+Confirm-Clean
+Assert-Test ((Get-FileHash $imageDb).Hash -eq $hashBefore) 'entrepôt strictement inchangé pendant les modifications'
+Test-Archive verifier 2 2 h
 Press-Control 'Bibliothèque'
 Press-Control 'Nouvelle capture'
 New-TestCapture 3

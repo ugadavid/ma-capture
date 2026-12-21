@@ -41,8 +41,8 @@ if action == "schema":
 elif action in ("bloquer", "ignorer", "alterer", "retirer"):
     trigger = {
         "bloquer": "BEFORE INSERT ON Captures BEGIN SELECT RAISE(ABORT,'test'); END",
-        "ignorer": "BEFORE UPDATE ON Captures BEGIN SELECT RAISE(IGNORE); END",
-        "alterer": "AFTER UPDATE ON Captures BEGIN UPDATE Captures SET titre='errone' WHERE id=NEW.id; END"
+        "ignorer": "BEFORE UPDATE OF titre ON Captures BEGIN SELECT RAISE(IGNORE); END",
+        "alterer": "AFTER UPDATE OF titre ON Captures BEGIN UPDATE Captures SET titre='errone' WHERE id=NEW.id; END"
     }
     if action == "retirer":
         catalog.execute("DROP TRIGGER mc003")
