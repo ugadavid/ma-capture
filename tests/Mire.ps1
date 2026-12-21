@@ -202,8 +202,9 @@ function Test-Incident {
     Press-Control "Quelque chose n’a pas fonctionné"
     $preview = (Find-Control 'Contenu exact').GetCurrentPattern([ValuePattern]::Pattern)
     $snapshot = $preview.Current.Value
-    $until = [DateTimeOffset]::Parse(($snapshot -split 'Traces avant ')[1].Split("\n")[0].Trim())
-    $events = @($snapshot -split "\n" | Where-Object { $_.StartsWith('{') } | ConvertFrom-Json)
+    $timestamp = [regex]::Match($snapshot,'Traces avant ([0-9T:.Z-]+)').Groups[1].Value
+    $until = [DateTimeOffset]::Parse($timestamp)
+    $events = @(($snapshot -split '\r?\n') | Where-Object { $_.StartsWith('{') } | ConvertFrom-Json)
     $times = @($events | Where-Object { $_.utc -gt $until.UtcDateTime -or $_.utc -lt $until.AddMinutes(-2).UtcDateTime })
     Assert-Test (!$times.Count -and ($events.observed -contains 'La fenêtre a disparu, a bougé ou est masquée.') -and
         $snapshot -notmatch 'Zone A|Cadre B|Surface C|Users\\') 'incident expurgé dans les deux minutes'
