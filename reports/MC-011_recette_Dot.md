@@ -1,10 +1,10 @@
 # MC-011 · Recette indépendante Dot — GO MC-012
 
-**21 décembre 2026, CODEX_VM uniquement.** Version alpha-0.1.11.0, construction [04c1973](https://github.com/ugadavid/ma-capture/commit/04c197322ea653651ace94d1aad172ecc3d36b7e). Rapport Codex [5f953cb](https://github.com/ugadavid/ma-capture/blob/5f953cbcd7aa3ec5dd773bc0db6c86de628acea8/reports/MC-011.md), blob distant 4a10bf4cdea70a34bde7d31b1a202008a4635649. Main distant identique au HEAD avant essai. EXE SHA-256 D2AE76479DBE061613C7CDFDC6D027CFDB0D80407600DAB72AACA531E9478A71 ; DLL D1EB5852750888778311D1588019E7E2A342814FDBACEB8CC5E10D5FA272EE37 ; F1 vérifié à chacune des sept ouvertures.
+**21 décembre 2026, CODEX_VM uniquement.** Version alpha-0.1.11.0, construction [04c1973](https://github.com/ugadavid/ma-capture/commit/04c197322ea653651ace94d1aad172ecc3d36b7e). Rapport Codex [5f953cb](https://github.com/ugadavid/ma-capture/blob/5f953cbcd7aa3ec5dd773bc0db6c86de628acea8/reports/MC-011.md), blob distant 4a10bf4cdea70a34bde7d31b1a202008a4635649. Main distant identique au HEAD avant essai. EXE SHA-256 D2AE76479DBE061613C7CDFDC6D027CFDB0D80407600DAB72AACA531E9478A71 ; DLL D1EB5852750888778311D1588019E7E2A342814FDBACEB8CC5E10D5FA272EE37 ; F1 vérifié à chacune des huit ouvertures.
 
 ## Effets constatés indépendamment
 
-Profil neuf dot-mc011, variante du banc Mire (mire violette, titre Iris - onze, flèche ascendante, commentaire Message de Dot). Véritable sélection rectangle Windows 540 × 330, 178 200 pixels identiques à la mire. Six arrêts forcés du seul PID de test, synchronisés **après** lecture indépendante des fichiers durables et des deux SQLite ; aucun arrêt aléatoire pendant un appel SQLite. Sept ouvertures du vrai EXE incluant une seconde relance finale. Tests effectués à 96 DPI, sans données personnelles.
+Profil neuf dot-mc011, variante du banc Mire (mire violette, titre Iris - onze, flèche ascendante, commentaire Message de Dot). Véritable sélection rectangle Windows 540 × 330, 178 200 pixels identiques à la mire. Six arrêts forcés du seul PID de test, synchronisés **après** lecture indépendante des fichiers durables et des deux SQLite ; aucun arrêt aléatoire pendant un appel SQLite. Huit ouvertures du vrai EXE incluant une seconde relance finale. Tests effectués à 96 DPI, sans données personnelles.
 
 | État durable avant arrêt | Action/observation à la relance | État vérifié |
 |---|---|---|
@@ -16,7 +16,7 @@ Profil neuf dot-mc011, variante du banc Mire (mire violette, titre Iris - onze, 
 | JSON seul, même modification refaite | Enregistrer | Commentaire enregistré, flèche, paire 1/1 inchangée, success |
 | Après fermeture complète et nouveau lancement | Ouverture de la fiche en bibliothèque | Paire et commentaire intacts, aucune trace de travail |
 
-Les contrôles SQLite ont vérifié les octets exacts et SHA-256 de l'original à chaque étape pertinente ; aucun lien FK invalide. Les deux erreurs ont été provoquées sur ce seul profil et non sur les données du développeur. La relecture du journal confirme les trois résultats, sans titre, commentaire ni chemin absolu de test. F1, focus retourné au titre, fermeture sans résidu. Le scénario Relance a ensuite relu les deux bases et rouvert la fiche.
+Les contrôles SQLite ont vérifié les octets exacts et SHA-256 de l'original à chaque étape pertinente ; aucun lien FK invalide. Les deux erreurs ont été provoquées sur ce seul profil et non sur les données du développeur. La relecture du journal confirme les trois résultats, sans titre, commentaire ni chemin absolu de test. F1, focus retourné au titre, fermeture sans résidu. Le scénario Relance a ensuite relu les deux bases et rouvert la fiche. SHA-256 de l'original C9E894BBACE7C56A6110E818C66074E6565703BCEC820C0245CF546982C8F3D1 ; journal de la deuxième relance : zéro retrait, zéro lecture SHA seule, zéro original.
 
 ## Graphisme
 
