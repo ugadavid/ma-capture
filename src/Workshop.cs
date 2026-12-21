@@ -1,0 +1,297 @@
+using System.Windows.Shell;
+using System.Windows.Threading;
+
+namespace MaCapture;
+
+sealed partial class Workshop
+{
+    internal readonly Window Bar, Main;
+    readonly bool demo;
+    readonly Journal log;
+    readonly Grid root = new();
+    readonly DockPanel page = new();
+    TextBlock heading = null!;
+    readonly Border toast = Box(null, "#263a5b", 10, padding: 10);
+    readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(2400) };
+    bool editing, exiting;
+    int captureMode = 1;
+    Action? cancelDialog;
+    IInputElement? priorFocus;
+    internal bool BlockNextRender { get; set; } // Banc de recette uniquement.
+
+    internal Workshop(bool demo, Journal log)
+    {
+        this.demo = demo;
+        this.log = log;
+        if (demo) records = Samples.Seed();
+        string title = demo ? "Ma Capture · Démonstration" : "Ma Capture";
+        var area = SystemParameters.WorkArea;
+        Bar = Program.Floating(Toolbar(), 490, 64, 30, title);
+        Bar.WindowStartupLocation = WindowStartupLocation.Manual;
+        Bar.Left = area.Left + (area.Width - Bar.Width) / 2;
+        Bar.Top = area.Top - 20;
+        Main = new Window
+        {
+            WindowStyle = WindowStyle.None,
+            Title = title,
+            FontFamily = new("Segoe UI"),
+            WindowStartupLocation = WindowStartupLocation.CenterScreen,
+            Content = root,
+            Width = Math.Min(1198, area.Width),
+            Height = Math.Min(730, area.Height),
+            MinWidth = 680,
+            MinHeight = 440,
+            UseLayoutRounding = true
+        };
+        WindowChrome.SetWindowChrome(Main, new WindowChrome
+        {
+            CaptionHeight = 0,
+            ResizeBorderThickness = new(5),
+            GlassFrameThickness = new(0),
+            UseAeroCaptionButtons = false,
+            CornerRadius = new(0)
+        });
+        TextOptions.SetTextFormattingMode(Main, TextFormattingMode.Display);
+        root.Children.Add(page);
+        toast.HorizontalAlignment = HorizontalAlignment.Center;
+        toast.VerticalAlignment = Bottom;
+        toast.Margin = new(0, 0, 0, 16);
+        toast.Visibility = Visibility.Collapsed;
+        toast.IsHitTestVisible = false;
+        timer.Tick += (_, _) => { timer.Stop(); toast.Visibility = Visibility.Collapsed; };
+        root.Children.Add(toast);
+        foreach (var window in new[] { Main, Bar })
+        {
+            window.PreviewKeyDown += Keys;
+            window.Closing += (_, e) =>
+            {
+                if (exiting) return;
+                e.Cancel = true;
+                window.Dispatcher.BeginInvoke(Quit);
+            };
+        }
+        Main.PreviewMouseDown += (_, _) => priorFocus = Keyboard.FocusedElement as TextBox;
+        Main.PreviewKeyUp += (_, _) => priorFocus = null;
+        Main.SizeChanged += (_, e) =>
+        {
+            if (page.Children.Count == 0 || e.PreviousSize.Width == 0) return;
+            if (Breakpoint(e.PreviousSize.Width) != Breakpoint(e.NewSize.Width)) Render();
+            else if (!editing && !list && e.WidthChanged) Populate();
+        };
+    }
+
+    int Breakpoint(double width) => editing ? width switch { <= 760 => 0, <= 1050 => 1, _ => 2 }
+        : width switch { <= 700 => 0, <= 930 => 1, <= 1120 => 2, _ => 3 };
+
+    void Keys(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.F1) { Help((Window)sender); e.Handled = true; return; }
+        if (cancelDialog != null)
+        {
+            if (e.Key == Key.Escape) { cancelDialog(); e.Handled = true; }
+            return;
+        }
+        if (sender == Main && editing && draft != null) EditorKeys(e);
+    }
+
+    void Quit()
+    {
+        if (cancelDialog != null) return;
+        Leave(() => { exiting = true; Application.Current.Shutdown(); });
+    }
+
+    internal void ShowBar(long start)
+    {
+        Bar.Show();
+        Main.Hide();
+        Bar.Activate();
+        Bar.UpdateLayout();
+        bool shown = Bar.IsVisible && !Main.IsVisible && Bar.ActualWidth > 0;
+        log.Check("bandeau", "bandeau seul", shown ? "visible" : "affichage incomplet", shown, "fenêtre créée", start);
+    }
+
+    UIElement Toolbar()
+    {
+        var brand = Stack(Label("Ma Capture", 13, "#254981", Heavy));
+        brand.VerticalAlignment = VerticalAlignment.Center;
+        if (demo) brand.Children.Add(Label("Démonstration", 10, Violet, Semi));
+        var row = Row(Size(Row(Logo(36), brand.Pad(8)), 131, 50).Pad(1));
+        row.Children[0].MouseLeftButtonDown += (_, _) => Bar.DragMove();
+        void Divider() => row.Children.Add(Size(Box(null, "#d7e0eb"), 1, 32).Pad(7, 0, 7));
+        Divider();
+        string[] labels = ["Plein écran", "Rectangle", "Fenêtre", "Bibliothèque"];
+        int[] widths = [64, 62, 58, 74];
+        for (int i = 0; i < 4; i++)
+        {
+            if (i == 3) Divider();
+            int index = i;
+            bool active = captureMode == i;
+            string color = active ? "#1566cc" : i == 3 ? "#166e55" : "#475467";
+            var caption = Label(labels[i], 10, color, Semi);
+            caption.TextAlignment = TextAlignment.Center;
+            var button = Btn(labels[i], Stack(Icon((Symbol)((int)Symbol.Full + i), 21, color), caption.Pad(0, 4)),
+                () =>
+                {
+                    if (index == 3) Navigate(false);
+                    else if (demo) NewSample(index);
+                    else
+                    {
+                        captureMode = index;
+                        var host = (Grid)Bar.Content;
+                        host.Children.Clear();
+                        host.Children.Add(Toolbar());
+                    }
+                }, widths[i], 50, White, active ? "#7ab2f5" : "#d9e1ec", 11);
+            button.Background = active ? Fade("#e9f4ff", "#d6e9ff") : Fade(White, "#f5f8fc");
+            button.ToolTip = i == 3 ? "Ouvrir la bibliothèque" : demo ? "Ouvrir une capture fictive" : "Sélection uniquement · capture indisponible dans cette alpha";
+            row.Children.Add(button.Pad(i is 1 or 2 ? 5 : 0));
+        }
+        Divider();
+        row.Children.Add(IconButton(Symbol.Close, "Fermer", Quit, 32));
+        row.HorizontalAlignment = HorizontalAlignment.Center;
+        var card = Box(row, White, 17, "#d5dfec");
+        card.Background = Fade("#faffffff", "#faf4f8fe");
+        Shadow(card, 25, 10, .25);
+        return card;
+    }
+
+    // Suivre la hauteur de la référence tant que l’utilisateur ne l’a pas ajustée.
+    double automaticHeight = Math.Min(730, SystemParameters.WorkArea.Height);
+    void FitHeight(double desired)
+    {
+        if (Main.WindowState != WindowState.Normal || Main.Height != automaticHeight) return;
+        var area = SystemParameters.WorkArea;
+        automaticHeight = Math.Min(area.Height, desired);
+        if (Main.IsVisible)
+            Main.Top = Math.Clamp(Main.Top + (Main.Height - automaticHeight) / 2, area.Top, area.Bottom - automaticHeight);
+        Main.Height = automaticHeight;
+    }
+
+    void Navigate(bool editor)
+    {
+        if (Main.IsVisible && editing == editor) return;
+        Leave(() =>
+        {
+            var start = Stopwatch.GetTimestamp();
+            editing = editor;
+            FitHeight(editor ? 726 : list && Matches().Length == 10 ? 861 : 730);
+            if (editor && draft == null && records.Count > 0) Load(records[0]);
+            toast.Visibility = Visibility.Collapsed;
+            Render();
+            Main.Show();
+            Bar.Hide();
+            Main.Activate();
+            Main.UpdateLayout();
+            bool visible = Main.IsVisible && !Bar.IsVisible && (editor ? titleField.IsVisible && titleField.Text == (draft?.Title ?? "") : Displayed(list, Matches()));
+            log.Check("navigation", editor ? "éditeur" : "bibliothèque", visible ? (editor ? "éditeur visible" : "bibliothèque visible") : "vue absente",
+                visible, "contenu installé", start);
+        });
+    }
+
+    void Render()
+    {
+        page.Children.Clear();
+        page.Background = BrushOf(editing ? "#f5f6fc" : "#f7f8fd");
+        void Insert(UIElement item, Dock side)
+        {
+            DockPanel.SetDock(item, side);
+            page.Children.Add(item);
+        }
+        Insert(Header(), Dock.Top);
+        Insert(editing ? EditorFooter() : LibraryFooter(), Dock.Bottom);
+        Insert(editing ? Editor() : Library(), Dock.Left);
+    }
+
+    Border Header()
+    {
+        bool narrow = Main.Width <= (editing ? 1050 : 1120);
+        Border Section(UIElement child, int width)
+        {
+            var b = Size(Box(child, "Transparent", edge: "#e6e8f0"), width, 0);
+            b.BorderThickness = new(0, 0, 1, 0);
+            return b;
+        }
+        var brand = Section(Row(Logo(narrow ? 38 : 47), Label("Ma Capture", narrow ? 16 : 19, "#20355c", editing ? Heavy : Bold).Pad(10)).Pad(12), narrow ? 159 : 188);
+        Button Tab(string name, bool edit, Symbol icon)
+        {
+            bool active = edit == editing;
+            string color = active ? Violet : "#33435f";
+            var label = Label(name, 12, color, Bold);
+            label.TextAlignment = TextAlignment.Center;
+            var b = Btn(name, Stack(Icon(icon, 22, color), label.Pad(0, 3)), () => Navigate(edit), narrow ? 82 : 98, 63,
+                "Transparent", active ? "#a589f5" : null, 13);
+            if (active) { b.Background = Fade("#f0eaff", "#e9ddff", 65); Shadow(b, 4, 2, .11); }
+            return b;
+        }
+        var tabs = Section(Row(Tab("Édition", true, editing ? Symbol.Pencil : Symbol.Edit),
+            Tab("Bibliothèque", false, editing ? Symbol.Gallery : Symbol.Photos).Pad(4)).Pad(10), narrow ? 189 : 221);
+        var tools = Row(IconButton(editing ? Symbol.Help : Symbol.Question, "Aide", () => Help(Main)),
+            IconButton(editing ? Symbol.Exit : Symbol.Cross, "Fermer", Quit).Pad(7)).Pad(0, 0, 14);
+        heading = Label("", 16, "#25304e", Heavy);
+        heading.Text = editing ? DraftTitle : $"Bibliothèque — {records.Count} captures";
+        heading.FontSize = Main.Width <= 930 ? 13 : editing ? 17 : 16;
+        heading.FontWeight = editing ? Bold : Heavy;
+        var sub = demo ? editing ? draft == null ? "Démonstration" : "800 × 500 px · Démonstration" : "Ma collection locale de démonstration"
+            : editing ? "Capture indisponible dans cette alpha" : "Ma collection locale";
+        var meta = Stack(heading, Label(sub, editing ? 12 : 11, "#828ca1").Pad(0, 4)).Pad(18, 0, 6);
+        meta.VerticalAlignment = VerticalAlignment.Center;
+        var head = Size(Box(Docked(Dock.Left, brand, tabs, Docked(Dock.Right, tools, meta)), White, edge: "#dce1ee"), 0, 74);
+        head.BorderThickness = new(0, 0, 0, 1);
+        head.Background = Fade(White, "#fcfcff");
+        head.MouseLeftButtonDown += (_, e) =>
+        {
+            if (e.ClickCount == 2) Main.WindowState = Main.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+            else Main.DragMove();
+        };
+        return head;
+    }
+
+    Border Footer(UIElement state, UIElement actions, int height)
+    {
+        var footer = Size(Box(Docked(Dock.Right, actions, state).Pad(16, 0, 16), White, edge: "#e0e4f0"), 0, height);
+        footer.BorderThickness = new(0, 1, 0, 0);
+        footer.Background = Fade(White, "#fbfbff");
+        return footer;
+    }
+
+    void Notify(string message)
+    {
+        timer.Stop();
+        toast.Child = Label(message, 13, White);
+        toast.Visibility = Visibility.Visible;
+        timer.Start();
+    }
+
+    void Dialog(string title, string message, TextBox? input, params (string name, Action apply, bool primary)[] choices)
+    {
+        var actions = Row();
+        actions.HorizontalAlignment = Right;
+        var body = Stack(Label(title, 15, "#263248", Bold), Label(message, 13, "#6d7890").Pad(0, 14, 0, 14));
+        if (input != null) body.Children.Add(Field(input).Pad(0, 0, 0, 12));
+        body.Children.Add(actions);
+        var panel = Size(Box(body, White, 16, padding: 23), 440, 0);
+        panel.MinHeight = 148;
+        panel.VerticalAlignment = VerticalAlignment.Center;
+        Shadow(panel, 60, 20, .31);
+        var overlay = Box(panel, "#88142342");
+        KeyboardNavigation.SetTabNavigation(overlay, KeyboardNavigationMode.Cycle);
+        var focus = priorFocus ?? Keyboard.FocusedElement;
+        priorFocus = null;
+        void Finish(Action action)
+        {
+            root.Children.Remove(overlay);
+            page.IsHitTestVisible = true;
+            cancelDialog = null;
+            if (focus != null) Keyboard.Focus(focus);
+            action();
+        }
+        foreach (var choice in choices)
+        {
+            if (choice.name == "Annuler") cancelDialog = () => Finish(choice.apply);
+            actions.Children.Add(ActionButton(choice.name, () => Finish(choice.apply), choice.primary).Pad(7));
+        }
+        page.IsHitTestVisible = false;
+        root.Children.Add(overlay);
+        (input as UIElement ?? actions.Children[^1]).Focus();
+    }
+}

@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <UseSharedCompilation>false</UseSharedCompilation>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <Product>Ma Capture</Product>
+    <Company>Trucabule</Company>
+    <Version>0.1.1.0</Version>
+    <FileVersion>$(Version)</FileVersion>
+    <AssemblyVersion>$(Version)</AssemblyVersion>
+    <InformationalVersion>alpha-$(Version)</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <RestoreSources>$(MSBuildProjectDirectory)</RestoreSources>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Recette" />
+  </ItemGroup>
+  <Target Name="BuildIdentity" BeforeTargets="GetAssemblyAttributes">
+    <Exec Command="git rev-list -1 HEAD -- . ../global.json ../MaCapture.ps1" ConsoleToMSBuild="true" StandardOutputImportance="Low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="Revision" />
+    </Exec>
+    <Exec Command="git status --porcelain -- . ../global.json ../MaCapture.ps1" ConsoleToMSBuild="true" StandardOutputImportance="Low">
+      <Output TaskParameter="ConsoleOutput" ItemName="Dirty" />
+    </Exec>
+    <ItemGroup>
+      <AssemblyMetadata Include="Sources" Value="$(Revision)" Condition="'@(Dirty)' == ''" />
+      <AssemblyMetadata Include="Sources" Value="travail local" Condition="'@(Dirty)' != ''" />
+      <AssemblyMetadata Include="UTC" Value="$([System.DateTime]::UtcNow.ToString('yyyy-MM-dd HH:mm:ss'))" />
+    </ItemGroup>
+  </Target>
+</Project>

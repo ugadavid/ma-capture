@@ -2,7 +2,24 @@
 
 Application Windows locale dédiée à la **capture d’écran**, à son **annotation** et à la **gestion documentaire des captures réalisées par l’application**.
 
-> **État du projet : conception fonctionnelle.** Aucune mission de développement n’a encore été lancée. Les documents expriment les décisions et les points à étudier ; ils ne constituent pas un ordre de coder.
+## Essayer MC-001 sur CODEX_VM
+
+Première alpha Windows 11 en C# et WPF. PowerShell, Git, SDK .NET 10.0.404 et environnement Windows Desktop 10 installés localement suffisent. Aucun paquet tiers à récupérer. Depuis la racine du dépôt, choisir **une** commande et fermer Ma Capture par la croix avant de changer de mode.
+
+```powershell
+.\MaCapture.ps1 -Profil dot
+.\MaCapture.ps1 -Demo -Profil dot
+.\MaCapture.ps1 -Demo -Apercu -Profil dot
+```
+
+Le lanceur compile si le binaire manque. Après modification des sources, ajouter `-Compiler` pour reconstruire, application fermée. Sans cette option, il réutilise la construction locale. La version et le dernier commit touchant les sources, le SDK fixé ou le lanceur sont dans **F1 → Version**. Un arbre source modifié indique « travail local ».
+
+- **Normal** — les trois modes du bandeau changent la sélection. Bibliothèque ouvre les vues vides. Nouvelle capture ramène au bandeau.
+- **Démonstration** — ouvrir Bibliothèque, filtrer sur Interface, basculer une étoile puis passer en Liste. Cliquer sur un titre pour éditer sa fiche. Essayer aussi Rectangle depuis le bandeau. Les gestes sur les illustrations et les fiches restent en mémoire. La relance réinitialise les dix exemples. L’option `-Apercu` fige l’illustration du démarrage jusqu’au clic ou à une touche.
+- **Limites** — aucun accès au bureau pour les exemples, aucune prise de vue, base métier, copie d’image, export réel ou touche globale.
+- **Diagnostic** — F1 puis 4 pour consulter le journal, ouvrir son dossier ou copier les détails techniques. Le signalement vers My Tickets est manuel. Le bouton fige les deux minutes précédentes, puis permet de retirer les traces ou d’annuler. Aucun envoi. Hors application, ouvrir `%LOCALAPPDATA%\McSkys\Logs\MaCapture\profil-dot\` puis `normal` ou `demo`. Le profil par défaut est `local`. Utiliser des noms fictifs alphanumériques, tiret ou souligné, 32 caractères maximum. Les variables de processus `MC_LOG_DAYS`, `MC_LOG_FILE_KB`, `MC_LOG_TOTAL_KB` règlent la conservation par profil et mode (14 jours, 256 Kio par fichier, 4 096 Kio au total). En cas d’indisponibilité, les 256 derniers événements non écrits restent en mémoire.
+
+Pour rejouer les contrôles Windows, fermer l’application et lancer `dotnet run --project tests -c Release -p:UseSharedCompilation=false`. Ce banc ouvre ses propres fenêtres, injecte une panne de présentation et produit les comparaisons dans `tests/obj/recette/`. Il reconstruit le projet. Voir le [rapport MC-001](reports/MC-001-socle-windows-et-identite-graphique.md).
 
 ## Dossier de conception
 
@@ -14,7 +31,7 @@ Application Windows locale dédiée à la **capture d’écran**, à son **annot
 
 ## Planification prévisionnelle
 
-[Feuille de route V0 — MC-001 à MC-014](docs/planification/feuille-de-route-v0.md) : 14 missions proposées en quatre lots, dépendances, recettes attendues et possibilité d'intercaler des corrections. **Plan non exécutoire** : [MC-001 — Socle Windows et identité graphique](missions/MC-001-socle-windows-et-identite-graphique.md) est **rédigée pour relecture**, mais aucune mission Codex n'est lancée ; chaque mission fera l'objet d'une validation distincte.
+[Feuille de route V0 — MC-001 à MC-014](docs/planification/feuille-de-route-v0.md) · Seule [MC-001 — Socle Windows et identité graphique](missions/MC-001-socle-windows-et-identite-graphique.md) a reçu le feu vert. Chaque mission suivante attend une validation distincte.
 
 ## Référence graphique et interactive
 

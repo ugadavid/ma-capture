@@ -1,0 +1,171 @@
+namespace MaCapture;
+
+sealed partial class Workshop
+{
+    void Help(Window owner)
+    {
+        bool reporting = false;
+        long start = Stopwatch.GetTimestamp();
+        var focus = Keyboard.FocusedElement as TextBox ?? priorFocus ?? Keyboard.FocusedElement;
+        priorFocus = null;
+        var help = new Window
+        {
+            Topmost = owner.Topmost,
+            Title = "Ma Capture · Aide",
+            Width = 640,
+            Height = Math.Min(620, SystemParameters.WorkArea.Height),
+            MinWidth = 392,
+            MinHeight = 390,
+            WindowStartupLocation = WindowStartupLocation.CenterScreen,
+            Background = BrushOf("#f7f8fd"),
+            FontFamily = new("Segoe UI"),
+            ShowInTaskbar = true
+        };
+        var tabs = new UniformGrid { Rows = 1 };
+        var content = Stack();
+        var scroll = Scroll(content);
+        string[] labels = ["Présentation", "Raccourcis", "Version", "Outils"];
+        var feedback = Label("", 12, Violet, Semi);
+        void Paragraph(string message)
+        {
+            var p = Label(message, 14, "#465471");
+            p.LineHeight = 22;
+            p.TextWrapping = TextWrapping.Wrap;
+            content.Children.Add(p.Pad(0, 0, 0, 14));
+        }
+        void ButtonLine(string label, Action click, bool primary = false)
+        {
+            content.Children.Add(ActionButton(label, click, primary).Pad(0, 0, 0, 7));
+        }
+        void Copy(string text)
+        {
+            long timestamp = Stopwatch.GetTimestamp();
+            try
+            {
+                Clipboard.SetText(text);
+                feedback.Text = "Écriture acceptée par Windows · collage non vérifié.";
+                log.Check("copie technique", "écriture acceptée", "acceptée, collage inconnu", true, "écriture acceptée", timestamp);
+            }
+            catch (Exception e)
+            {
+                feedback.Text = "Presse-papiers indisponible. Réessaie.";
+                log.Check("copie technique", "écriture acceptée", "refus", false, "texte préparé", timestamp, cause: e);
+            }
+        }
+        void Report()
+        {
+            var until = DateTime.UtcNow;
+            var frozen = log.Read(until);
+            content.Children.Clear();
+            feedback.Text = "";
+            scroll.ScrollToHome();
+            Paragraph("My Tickets · transfert manuel uniquement. Rien n’est envoyé. Évite les données privées.");
+            var expected = Input("Attendu", "", "Résultat attendu", true);
+            var actual = Input("Constat", "", "Résultat constaté", true);
+            content.Children.Add(Field(expected, 58).Pad(0, 0, 0, 6));
+            content.Children.Add(Field(actual, 58).Pad(0, 0, 0, 6));
+            var traces = new CheckBox { Content = "Inclure les deux minutes précédant le clic", IsChecked = true };
+            content.Children.Add(traces.Pad(0, 4, 0, 8));
+            var preview = Input("Contenu exact", "", "", true);
+            preview.IsReadOnly = true;
+            void Refresh()
+            {
+                preview.Text = $"My Tickets · Ma Capture {Journal.Version} · Windows · {log.Mode}\r\nSources {Journal.Revision}\r\nAttendu — {expected.Text}\r\nConstat — {actual.Text}"
+                    + (traces.IsChecked == true ? $"\r\nTraces avant {until:O}\r\n{frozen}" : "");
+            }
+            Refresh();
+            expected.TextChanged += (_, _) => Refresh();
+            actual.TextChanged += (_, _) => Refresh();
+            traces.Checked += (_, _) => Refresh();
+            traces.Unchecked += (_, _) => Refresh();
+            content.Children.Add(Field(preview, 130).Pad(0, 0, 0, 9));
+            ButtonLine("Copier le signalement", () => Copy(preview.Text), true);
+            ButtonLine("Annuler", CancelReport);
+            reporting = true;
+            tabs.IsEnabled = false;
+            expected.Focus();
+        }
+        void CancelReport()
+        {
+            long timestamp = Stopwatch.GetTimestamp();
+            tabs.IsEnabled = true;
+            reporting = false;
+            Select(3);
+            help.UpdateLayout();
+            bool ok = help.IsVisible && tabs.IsEnabled && content.Children.OfType<Button>().Any(b => b.IsVisible);
+            log.Check("annulation signalement", "retour sans transfert", ok ? "outils visibles, aucun envoi" : "outils absents", ok, "aperçu fermé", timestamp, true);
+        }
+        void Select(int index)
+        {
+            content.Children.Clear();
+            feedback.Text = "";
+            scroll.ScrollToHome();
+            for (int i = 0; i < 4; i++)
+            {
+                var b = (Button)tabs.Children[i];
+                b.Background = BrushOf(index == i ? "#ece5ff" : "Transparent");
+                b.Content = Label($"{i + 1}  {labels[i]}", 12, index == i ? Violet : Ink, Bold);
+            }
+            tabs.Children[index].Focus();
+            content.Children.Add(Label(labels[index], 19, "#20355c", Bold).Pad(0, 0, 0, 12));
+            switch (index)
+            {
+                case 0:
+                    Paragraph("Ma Capture réunit les outils pour annoter et retrouver tes captures. Depuis le bandeau, ouvre Bibliothèque. Passe de Mosaïque à Liste, puis à Édition. Nouvelle capture ramène au bandeau depuis la bibliothèque.");
+                    Paragraph("En mode normal, la bibliothèque est vide. Plein écran, Rectangle et Fenêtre changent seulement la sélection.");
+                    Paragraph("Avec -Demo, ouvre une vignette ou un titre, essaie les outils et modifie la fiche. Enregistrer garde cet exemple en mémoire jusqu’à la fermeture. La relance réinitialise les dix exemples.");
+                    Paragraph("Cette alpha ne capture pas le bureau. Aucun export, aucune copie d’image ni sauvegarde sur disque. Le diagnostic local est actif.");
+                    break;
+                case 1:
+                    Paragraph("F1 ouvre cette aide. Utilise 1 à 4 ou le pavé numérique pour choisir une rubrique. Tab avance, Maj + Tab recule. Échap annule le signalement ou ferme l’aide. Aucun raccourci global.");
+                    Paragraph("Déplace la fenêtre par son en-tête. Un double-clic l’agrandit ou la restaure. Fais glisser la séparation à gauche de Documentation pour ajuster sa largeur.");
+                    Paragraph("En démonstration, clique sur une étoile pour modifier les favoris. Dans Édition, glisse sur l’image pour tracer ou déplacer. Texte pose un exemple. Ctrl + S conserve la fiche en mémoire.");
+                    Paragraph("Hors des champs de saisie, Ctrl + Z annule un tracé, Ctrl + Y le rétablit et Suppr retire la forme sélectionnée.");
+                    break;
+                case 2:
+                    Paragraph($"Ma Capture · {Journal.Version}\nMode {log.Mode}\nConstruction du {Journal.Built} UTC\nRévision Git des sources\n{Journal.Revision}");
+                    break;
+                case 3:
+                    Paragraph($"Trucabule · interface et tracés SVG issus de la maquette Ma Capture. Segoe UI et Tahoma sont fournies par Windows sous licence Microsoft. C# et .NET {Environment.Version} avec WPF assurent les fenêtres et le dessin vectoriel. Code source .NET et WPF sous licence MIT, environnement Microsoft installé localement.");
+                    var events = log.Read();
+                    ButtonLine("Quelque chose n’a pas fonctionné", Report, true);
+                    ButtonLine("Ouvrir le dossier des logs", () =>
+                    {
+                        try { Process.Start(new ProcessStartInfo(log.DirectoryPath) { UseShellExecute = true }); }
+                        catch (Exception) { feedback.Text = "Dossier local indisponible."; }
+                    });
+                    ButtonLine("Copier les détails techniques", () => Copy(events));
+                    if (log.Degraded) Paragraph("Journal incomplet · tampon mémoire limité à 256 événements jusqu’à la fermeture.");
+                    Paragraph("Journal technique local · UTC · événements les plus récents en premier");
+                    var journal = Input("Journal technique", events, "Aucun événement disponible", true);
+                    journal.IsReadOnly = true;
+                    content.Children.Add(Field(journal, 150));
+                    break;
+            }
+        }
+        for (int i = 0; i < 4; i++)
+        {
+            int index = i;
+            tabs.Children.Add(Btn(labels[i], "", () => Select(index), 0, 40));
+        }
+        var header = Stack(Row(Logo(36), Label("Ma Capture · Aide", 18, "#20355c", Bold).Pad(10)).Pad(0, 0, 0, 12), tabs);
+        help.Content = Box(Docked(Dock.Bottom, feedback.Pad(0, 8), Docked(Dock.Top, header.Pad(0, 0, 0, 10), Box(scroll, White, 14, Edge, 14))), "#f7f8fd", padding: 14);
+        help.SizeChanged += (_, _) => tabs.Rows = help.ActualWidth < 530 ? 2 : 1;
+        help.PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape) { if (reporting) CancelReport(); else help.Close(); e.Handled = true; return; }
+            if (reporting) return;
+            int index = e.Key is >= Key.NumPad1 and <= Key.NumPad4 ? e.Key - Key.NumPad1 : e.Key - Key.D1;
+            if (index >= 0 && index < 4) { Select(index); e.Handled = true; }
+        };
+        help.Closing += (_, _) => { if (reporting) CancelReport(); };
+        help.Loaded += (_, _) =>
+        {
+            Select(0);
+            log.Check("aide", "quatre rubriques", tabs.Children.Count + " rubriques", help.IsVisible && tabs.Children.Count == 4, "aide ouverte", start);
+        };
+        help.ShowDialog();
+        owner.Activate();
+        if (focus != null) Keyboard.Focus(focus);
+    }
+}
