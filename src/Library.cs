@@ -87,7 +87,7 @@ sealed partial class Workshop
         count = Label("", 11, "#9499ad");
         results = Box(null, "Transparent");
         Populate();
-        var body = Docked(Dock.Top, top, count.Pad(2, 10, 0, 9), Scroll(results, list)).Pad(15, 13, 15, 18);
+        var body = Docked(Dock.Top, top, count.Pad(2, 10, 0, 9), Scroll(results, list)).Pad(15, 13, 15, list ? 16 : 18);
         return Docked(Dock.Left, sidebar, body);
     }
 
@@ -182,6 +182,7 @@ sealed partial class Workshop
         }
         BlockNextRender = false;
         bool ok = Displayed(target, expected);
+        if (ok) toast.Visibility = Visibility.Collapsed;
         string observed = $"{(target ? "liste" : "mosaïque")} visible · {expected.Length} fiches relues dans l’ordre";
         if (!ok)
         {

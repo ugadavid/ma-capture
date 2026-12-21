@@ -165,6 +165,7 @@ static class Recette
         Click("Liste");
         if (SystemParameters.WorkArea.Height < 861) window.Height = 861;
         Proof("G05");
+        Check(!All<ScrollViewer>().Any(x => x.ScrollableHeight > 0), "liste de référence sans défilement");
         Check(Titles().Length == 10, "liste complète");
         Click("Mosaïque");
         Click("Interface");
@@ -181,6 +182,7 @@ static class Recette
             All<Button>().Select(Name).Where(x => x.EndsWith("aux favoris") || x.EndsWith("des favoris"))
             .SequenceEqual(new[] { "Ajouter aux favoris", "Retirer des favoris" }), "liste filtrée, ordre et étoiles");
         Proof("filtre");
+        Check(!Has("Changement de vue impossible. La vue précédente est conservée."), "fin du message après réessai");
         Click(witnesses[0]);
         if (window.Height != 726) window.Height = 726;
         Layout();
