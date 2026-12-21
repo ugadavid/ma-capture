@@ -296,6 +296,7 @@ static partial class Recette
         Check(normal.Bar.IsVisible && !window.IsVisible, "retour bandeau");
         normal.Bar.Hide();
         TestLibrary();
+        TestExport();
         var lines = log.Read().Split(Environment.NewLine).Select(s => JsonDocument.Parse(s).RootElement).ToArray();
         var last = lines[0].GetProperty("session").GetString();
         var events = lines.Where(e => e.GetProperty("session").GetString() == last).ToArray();
