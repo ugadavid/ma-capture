@@ -2,7 +2,7 @@
 using namespace System.Windows.Automation
 using namespace System.Drawing
 using namespace System.Windows.Forms
-param([switch]$Demo, [switch]$Stockage, [switch]$Annotations, [switch]$Relance, [switch]$Edition)
+param([switch]$Demo, [switch]$Stockage, [switch]$Annotations, [switch]$Relance, [switch]$Edition, [switch]$Fiche)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms,System.Drawing,UIAutomationClient,UIAutomationTypes
 Add-Type @'
@@ -13,9 +13,9 @@ public static class Pointer {
     [DllImport("user32")] public static extern void keybd_event(byte key,byte scan,int flags,int extra);
 }
 '@
-if ($Relance -and ((!$Annotations -and !$Edition) -or $Demo)) { throw 'Relance exige -Annotations ou -Edition en mode normal' }
-if (($Stockage -and $Annotations) -or ($Edition -and ($Stockage -or $Annotations))) { throw 'Choisir une seule recette' }
-$mission = if ($Edition) { 'mc005' } elseif ($Annotations) { 'mc004' } else { 'mc003' }
+if ($Relance -and ((!$Annotations -and !$Edition -and !$Fiche) -or $Demo)) { throw 'Relance exige -Annotations, -Edition ou -Fiche en mode normal' }
+if (($Fiche -and ($Edition -or $Stockage -or $Annotations)) -or ($Stockage -and $Annotations) -or ($Edition -and ($Stockage -or $Annotations))) { throw 'Choisir une seule recette' }
+$mission = if ($Fiche) { 'mc006' } elseif ($Edition) { 'mc005' } elseif ($Annotations) { 'mc004' } else { 'mc003' }
 $profileName = "codex-$mission"
 $dir = Join-Path $env:LOCALAPPDATA "McSkys\MaCapture\profil-$profileName\travail"
 $png = Join-Path $dir 'capture-en-cours.png'
@@ -185,7 +185,7 @@ $cursor = [Cursor]::Position
 try {
     $desk = New-Witness 0 0 $screen.Width $screen.Height '#1c3455' 'MC-002    /    ÉCRAN'
     $windows += $desk
-    $phrase = if ($Annotations -or $Edition) { 'Le café est prêt !' } else { 'A    /    RECTANGLE' }
+    $phrase = if ($Annotations -or $Edition -or $Fiche) { 'Le café est prêt !' } else { 'A    /    RECTANGLE' }
     $left = New-Witness 110 192 540 330 '#08786d' $phrase
     $windows += $left
     $right = New-Witness 740 216 460 380 '#60429e' 'B    /    FENÊTRE'
@@ -199,7 +199,9 @@ try {
     Assert-Test (Compare-Bitmap $visible $pattern) 'bureau entièrement fictif'
     $visible.Dispose()
     Start-TestApp
-    if ($Edition -and !$Demo) {
+    if ($Fiche -and !$Demo) {
+        . "$PSScriptRoot\Fiche.ps1"
+    } elseif ($Edition -and !$Demo) {
         . "$PSScriptRoot\Edition.ps1"
     } elseif ($Relance) {
         Press-Control 'Bibliothèque'
