@@ -24,12 +24,21 @@ function Measure-Usage($name) {
 & "$PSScriptRoot/bin/Release/net10.0-windows/Recette.exe" --jeu64 $profileName
 if ($LASTEXITCODE) { throw 'Échec du jeu fictif' }
 $process = Start-Subject
-Wait-Paint 2500
+for ($i=0; $i -lt 60 -and !$process.HasExited; $i++) {
+    Wait-Paint 200
+    if (Find-Control 'Rectangle') { break }
+}
+Assert-Test (!$process.HasExited -and (Find-Control 'Rectangle')) 'bandeau visible'
 $version = (Get-Item $process.Path).VersionInfo.ProductVersion
 Assert-Test ($process.Path -eq "$env:LOCALAPPDATA\Programs\MaCapture\MaCapture.exe") "Installé $version PID $($process.Id)"
 [void][Pointer]::SetForegroundWindow((Get-AppWindow).Current.NativeWindowHandle)
 Wait-Paint
 Press-Control Bibliothèque
+for ($i=0; $i -lt 40 -and !$process.HasExited; $i++) {
+    Wait-Paint 200
+    if (Find-Control 'Recherche') { break }
+}
+Assert-Test (Find-Control 'Recherche') 'bibliothèque visible'
 Press-Control Recherche
 ([AutomationElement]::FocusedElement.GetCurrentPattern([ValuePattern]::Pattern)).SetValue('Fiche 63')
 Wait-Paint 500
@@ -78,8 +87,15 @@ Press-Control Fermer
 Assert-Test ($process.WaitForExit(3000) -and $process.ExitCode -eq 0) 'fermeture'
 if ($version -ne 'alpha-0.1.16.0') {
     Assert-Test ([Math]::Max($bottom,$scroll) -lt 400) 'moins de 10 % sur un cœur CPU au bord'
-    $rest = (Get-FileHash "$out/repos.png").Hash
-    $raised = (Get-FileHash "$out/interieur.png").Hash
-    Assert-Test ($rest -ne $raised -and $rest -eq (Get-FileHash "$out/sortie.png").Hash -and
-        $raised -eq (Get-FileHash "$out/bas.png").Hash -and $raised -eq (Get-FileHash "$out/defilement.png").Hash) 'deux états visuels reproductibles'
+    # Comparer la mosaïque entière, sous le curseur clignotant du champ Recherche.
+    function Read-Mosaic($name) {
+        $image = [Bitmap]::new("$out/$name.png")
+        try { $image.Clone([Rectangle]::new(0,160,$r.Width,($r.Height-160)), $image.PixelFormat) }
+        finally { $image.Dispose() }
+    }
+    $rest,$raised,$exit,$low,$scrolled = 'repos','interieur','sortie','bas','defilement' | ForEach-Object { Read-Mosaic $_ }
+    try {
+        Assert-Test (!(Compare-Bitmap $rest $raised) -and (Compare-Bitmap $rest $exit) -and
+            (Compare-Bitmap $raised $low) -and (Compare-Bitmap $raised $scrolled)) 'deux états visuels reproductibles'
+    } finally { foreach ($image in $rest,$raised,$exit,$low,$scrolled) { $image.Dispose() } }
 }

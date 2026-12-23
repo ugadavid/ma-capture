@@ -2,6 +2,7 @@ namespace MaCapture;
 
 sealed partial class Workshop
 {
+    const double CardLift = 2;
     readonly List<Sample> records = [];
     readonly HashSet<string> demoCategories = [], demoTags = [];
     string filter = "", search = "", tag = "", sort = "Date (récent)";
@@ -38,7 +39,7 @@ sealed partial class Workshop
         {
             var entry = (Entry)box.Tag;
             double y = EntryTop(box) - scrollY;
-            if (y + box.ActualHeight <= 0 || y >= viewport.ViewportHeight) continue;
+            if (y + box.ActualHeight <= 0 || y >= viewport.ViewportHeight - results.Margin.Top) continue;
             if (anchorId != 0 && entry.Id != draft?.Id) continue;
             anchorId = entry.Id;
             anchorY = y;
@@ -54,8 +55,9 @@ sealed partial class Workshop
         if (box != null)
         {
             double top = EntryTop(box);
-            if (scrollY > 0 || top + box.ActualHeight > viewport.ViewportHeight)
-                offset = top - Math.Clamp(anchorY, 1 - box.ActualHeight, Math.Max(0, viewport.ViewportHeight - box.ActualHeight));
+            double height = viewport.ViewportHeight - results.Margin.Top;
+            if (scrollY > 0 || top + box.ActualHeight > height)
+                offset = top - Math.Clamp(anchorY, 1 - box.ActualHeight, Math.Max(0, height - box.ActualHeight));
         }
         viewport.ScrollToVerticalOffset(offset);
         if (list) viewport.ScrollToHorizontalOffset(scrollX);
@@ -200,6 +202,13 @@ sealed partial class Workshop
             // Le défilement horizontal donne une largeur infinie à la mesure des titres.
             results.MinWidth = 862;
             results.SetBinding(FrameworkElement.WidthProperty, new System.Windows.Data.Binding(nameof(ScrollViewer.ViewportWidth)) { Source = viewport });
+        }
+        else
+        {
+            // Laisser monter la première rangée au-dessus du bord de la zone
+            // défilante, sans décaler la grille ni changer la course de défilement.
+            viewport.Margin = new(0, -CardLift, 0, 0);
+            results.Margin = new(0, CardLift, 0, 0);
         }
         viewport.Loaded += RestorePosition;
         var summary = Size(Docked(Dock.Right, reset, count.Pad(2)), 0, 33);
@@ -454,7 +463,7 @@ sealed partial class Workshop
         face.BorderBrush = BrushOf(edge);
         face.Background = Fade(White, "#fcfbff");
         Shadow(face);
-        card.MouseEnter += (_, _) => { face.RenderTransform = new TranslateTransform(0, -2); face.BorderBrush = BrushOf("#bcb0ec"); Shadow(face, 18, 8, .14); };
+        card.MouseEnter += (_, _) => { face.RenderTransform = new TranslateTransform(0, -CardLift); face.BorderBrush = BrushOf("#bcb0ec"); Shadow(face, 18, 8, .14); };
         card.MouseLeave += (_, _) => { face.RenderTransform = null; face.BorderBrush = BrushOf(edge); Shadow(face); };
 
         // WPF teste aussi les enfants qui dépassent du parent. Ce contour extérieur
