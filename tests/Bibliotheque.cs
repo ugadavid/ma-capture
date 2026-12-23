@@ -41,6 +41,8 @@ static partial class Recette
 
     [DllImport("user32")] static extern bool SetCursorPos(int x, int y);
     [DllImport("user32")] static extern bool GetCursorPos(out System.Drawing.Point pt);
+    [DllImport("user32")] static extern nint GetForegroundWindow();
+    [DllImport("user32")] static extern nint WindowFromPoint(System.Drawing.Point pt);
 
     static void TestHover(Border card, ScrollViewer view)
     {
@@ -50,22 +52,41 @@ static partial class Recette
             Console.Error.WriteLine($"ÉCHEC survol > 10 s, entrées {enters}, sorties {leaves}");
             Environment.Exit(2);
         }, null, 10000, Timeout.Infinite);
-        GetCursorPos(out var saved);
+        if (!GetCursorPos(out var saved)) throw new Exception("Position initiale indisponible");
+        var hwnd = new System.Windows.Interop.WindowInteropHelper(window).Handle;
+        Console.WriteLine($"Avant survol : pointeur {saved}, fenêtre {hwnd}, premier plan {GetForegroundWindow()}");
+        window.Activate();
         view.ScrollToVerticalOffset(760);
         Layout();
         var face = (Border)card.Child;
-        var edge = face.BorderBrush.ToString();
+        const string edge = "#FFE2E5F0"; // Fiche 26 inactive, même si la souris la survole déjà.
         var p = card.PointToScreen(new Point(card.ActualWidth * .78, card.ActualHeight));
         int x = (int)p.X, y = (int)p.Y - 1;
-        void Settle()
+        void Settle(int dy, bool over)
         {
             var clock = Stopwatch.StartNew();
-            do { Layout(); Thread.Sleep(10); } while (clock.ElapsedMilliseconds < 250);
+            long since = -1;
+            do
+            {
+                Layout();
+                if (!GetCursorPos(out var pos) || pos.X != x || pos.Y != y + dy)
+                    throw new Exception($"Pointeur attendu ({x},{y + dy}), obtenu {pos}");
+                var front = GetForegroundWindow();
+                var target = WindowFromPoint(pos);
+                bool ready = front == hwnd && target == hwnd && window.IsMouseOver && card.IsMouseOver == over;
+                if (ready && since < 0) since = clock.ElapsedMilliseconds;
+                if ((!ready && since >= 0) || clock.ElapsedMilliseconds > 1200)
+                    throw new Exception($"Survol instable ou inaccessible à {pos} : fenêtre {hwnd}, premier plan {front}, " +
+                        $"sous la pointe {target}, souris fenêtre {window.IsMouseOver}, carte {card.IsMouseOver} (attendu {over}), " +
+                        $"entrées {enters}, sorties {leaves}");
+                if (ready && clock.ElapsedMilliseconds - since >= 250) return;
+                Thread.Sleep(10);
+            } while (true);
         }
-        void Move(int dy)
+        void Move(int dy, bool over = false)
         {
             if (!SetCursorPos(x, y + dy)) throw new Exception("Pointeur indisponible");
-            Settle();
+            Settle(dy, over);
         }
         void Verify(string name)
         {
@@ -92,16 +113,20 @@ static partial class Recette
         try
         {
             Move(6);
+            Check(view.VerticalOffset == 760 && face.BorderBrush.ToString() == edge &&
+                (face.RenderTransform == null || face.RenderTransform.Value.IsIdentity),
+                $"départ ({x},{y+6}) hors carte au repos, fenêtre {hwnd} au premier plan sous la pointe");
             card.MouseEnter += (_, _) => enters++;
             card.MouseLeave += (_, _) => leaves++;
-            Move(0);
+            Move(0, true);
             Verify("entrée par le bas");
             view.ScrollToTop();
-            Settle();
+            Settle(6, false);
             Move(0);
+            Check(view.VerticalOffset == 0 && !card.IsMouseOver, $"avant défilement ({x},{y}) hors fiche 26");
             enters = leaves = 0;
             view.ScrollToVerticalOffset(760);
-            Settle();
+            Settle(0, true);
             Verify("défilement à pointeur fixe");
         }
         finally { SetCursorPos(saved.X, saved.Y); }
