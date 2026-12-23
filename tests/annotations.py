@@ -98,7 +98,12 @@ for name in ["apres", "rouverture", "repris", "final"]:
         assert region(image, box) == region(before, box), (name, box)
     assert ink(image, 252, 320, red) and ink(image, 613, 350, red)
     assert ink(image, 687, 279, teal if name in ("apres", "rouverture") else blue)
-    for x, y in [(563, 379), (686, 450), (280, 519), (650, 519), (274, 470)]:
+    # Le trait de 2 px adapté à 119 % est anticrénelé sur plusieurs lignes.
+    # Mesurer la couverture cumulée au début, au milieu et à la fin.
+    for x in (281, 465, 648):
+        coverage = sum((image.getpixel((x, y))[0] - 8) / (gold[0] - 8) for y in range(516, 523))
+        assert abs(coverage - 2 * 645 / 540) < .15, (name, x, coverage)
+    for x, y in [(563, 379), (686, 450), (274, 470)]:
         assert ink(image, x, y, gold), (name, x, y)
     print("OK", name, "contours, extrémités, texte et intérieurs transparents")
 for a, b in [("apres", "rouverture"), ("repris", "final")]:

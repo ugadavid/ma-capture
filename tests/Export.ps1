@@ -186,6 +186,28 @@ Export-Image plein.jpg
 Copy-Image plein -Menu
 Assert-Test ((Get-FileHash $json).Hash -eq $hash -and !(Test-Path $png) -and (Find-Control 'Modifications non enregistrées')) 'provisoire et état inchangés'
 Test-Output final
+# Tracer sur le repère violet après déplacement, puis comparer le PNG et le rendu à 100 %.
+$corner = [Drawing.Bitmap]::new("$out\decale-editeur.png")
+try {
+    $x = 510
+    $y = 433
+    while ($x -gt 300 -and $corner.GetPixel($x,350).R -ne 218) { $x-- }
+    while ($y -gt 300 -and $corner.GetPixel(($x-10),$y).R -ne 218) { $y-- }
+    Assert-Test ($x -gt 300 -and $y -gt 300) "repère inférieur droit $x $y"
+} finally { $corner.Dispose() }
+Press-Control Ligne
+Invoke-Click ($r.X+$x-36) ($r.Y+$y-36) -108 0
+Wait-Paint 450
+$mark = (Get-Content $json -Raw | ConvertFrom-Json).annotations[-1]
+Assert-Test ($mark.width -eq 20 -and [math]::Abs($mark.a.x-520) -lt 2 -and [math]::Abs($mark.a.y-310) -lt 2) "ligne à 180 % ($($mark.a.x),$($mark.a.y))"
+Export-Image repere.png
+(Get-AppWindow).GetCurrentPattern([TransformPattern]::Pattern).Resize(1198,726)
+Wait-Paint 500
+Press-Control 'Taille réelle (100 %)'
+Save-Proof repere-reel
+Test-Output repere
+Send-TestKey 90 -Ctrl
+Wait-Paint 450
 Send-TestKey 90 -Ctrl
 Wait-Paint 450
 Assert-Test ((Find-Control 'Capture enregistrée') -and !(Test-Path $json)) 'annulation de la seule flèche'

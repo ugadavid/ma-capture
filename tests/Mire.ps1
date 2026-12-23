@@ -288,7 +288,11 @@ try {
     } elseif ($Reprise) {
         . "$PSScriptRoot\Reprise.ps1"
     } elseif ($Export) {
-        . "$PSScriptRoot\Export.ps1"
+        $old = [Clipboard]::GetDataObject()
+        try { . "$PSScriptRoot\Export.ps1" }
+        finally {
+            if ($old) { [Clipboard]::SetDataObject($old,$true) } else { [Clipboard]::Clear() }
+        }
     } elseif ($Classement) {
         . "$PSScriptRoot\Classement.ps1"
     } elseif ($Bibliotheque) {

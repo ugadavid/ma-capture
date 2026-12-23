@@ -84,6 +84,13 @@ assert all(full.getpixel((x, y)) == text.getpixel((x, y)) for x, y in [(10, 26),
 print("OK flèche seule sans poignées", box, "PNG 100 % = PNG défilé = DIB")
 jpeg("plein.jpg", full)
 assert read("plein.jpg", "JPEG").getpixel((100, 30))[0] > 200
+if stage == "repere":
+    proof = read("repere.png", "PNG")
+    visible = Image.open(out / "repere-reel.png").convert("RGB")
+    for x, y in [(460, 310), (490, 310), (520, 310), (490, 295), (537, 325)]:
+        assert proof.getpixel((x, y)) == visible.getpixel((235+x, 232+y))
+        assert proof.getpixel((x, y)) == (red if y == 310 else full.getpixel((x, y)))
+    print("OK ligne après défilement, écran à 100 % et PNG")
 if stage in ("abandon", "relance"):
     equal(text, read("sans.dib", "DIB"))
 if stage == "relance":
