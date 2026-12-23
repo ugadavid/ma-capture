@@ -75,7 +75,7 @@ La V0 propose :
 
 Depuis le même bandeau, le rectangle reste borné à l’écran où débute le tracé, dans les deux sens, bords inclus. Fenêtre montre au survol la portion visible sur l’écran cliqué. Plein écran est immédiat avec un seul écran. Sinon le survol désigne l’écran à prendre en entier au clic. Échap ou clic droit rend le bandeau sans prise. Une cible perdue impose de réessayer.
 
-Réduire (−), à gauche de Fermer (×), conserve l’état du bandeau, de l’éditeur ou de la bibliothèque. La barre des tâches restaure la vue. Même réduit, le logiciel déjà ouvert peut être rappelé par son raccourci réservé. Échap sur le bandeau rappelé retrouve la vue et le focus. Ctrl + N prépare une nouvelle prise en protégeant les modifications, comme à la fermeture.
+En bibliothèque et en édition, Agrandir / Restaurer entre Réduire et Fermer ou un double-clic dans l’en-tête bascule entre la zone de travail du moniteur courant et la taille et la position précédentes. Réduire (−) conserve l’état du bandeau, de l’éditeur ou de la bibliothèque. La barre des tâches restaure la vue. Même réduit, le logiciel déjà ouvert peut être rappelé par son raccourci réservé. Échap sur le bandeau rappelé retrouve la vue et le focus. Dans les deux vues, + Nouvelle capture en bas à droite et Ctrl + N reviennent au bandeau sans prise automatique. Enregistrer ne poursuit qu’après succès, Ne pas enregistrer abandonne le travail et Annuler rend la main.
 
 **[VALIDÉ]** La **zone rectangulaire est présélectionnée au lancement**. Le raccourci global **`Ctrl + Alt + C`** affiche le bandeau sans capturer immédiatement et sans remplacer `Win + Maj + S` ; la configuration du raccourci est reportée en V2. Aucun mécanisme de capture en rafale n’est demandé.
 
@@ -111,7 +111,7 @@ La V0 comporte une barre d’outils courte :
 | Cercle / ellipse | Entourer une zone **sans remplissage** |
 | Texte | Placer un texte libre sur l’image |
 | Couleur | Choisir la couleur des objets graphiques |
-| Épaisseur | Régler l’épaisseur des traits et contours |
+| Épaisseur | Régler les traits et contours avant tracé ou sur sélection à 2, 4 (défaut), 7, 10, 15, 20 ou 30 px de l’image originale |
 | Annuler / Rétablir | Revenir sur les actions de la séance d’édition |
 
 **[VALIDÉ]** Les formes servent à **montrer**, non à cacher. Un rectangle rouge signifie un **contour rouge avec intérieur transparent**, pas un aplat opaque. Même principe pour l’ellipse.
@@ -136,7 +136,7 @@ Une capture conservée dans la bibliothèque, rouverte ultérieurement, présent
 
 - **Adapter à la fenêtre** ;
 - **100 % / taille réelle** ;
-- **zoom à la molette**.
+- **Ctrl + molette** pour zoomer autour du pointeur. Sur la zone d’image, la molette seule défile verticalement et Alt + molette horizontalement (haut vers la gauche, bas vers la droite). En butée, la vue reste en place.
 
 Le zoom n’altère ni l’image ni les positions des annotations : leurs coordonnées sont liées à la capture originale. Aucun outil de rotation, de filtre ou de transformation photographique avancée n’est attendu en V0.
 
@@ -345,7 +345,7 @@ Les conditions de test précises, erreurs et critères quantifiables seront dév
 | U-002 | Trois modes : zone, fenêtre, écran entier |
 | U-003 | Image directement éditable à gauche, outils immédiats, panneau documentaire à droite |
 | U-004 | Formes à contour coloré **sans remplissage**, plus textes et édition d’objets |
-| U-005 | Zoom molette, adapter, 100 % ; Annuler/Rétablir et Suppression |
+| U-005 | Zoom Ctrl + molette, adapter, 100 % ; Annuler/Rétablir et Suppression |
 | U-006 | Titre automatique ; description/commentaire facultatifs ; **une catégorie au plus** ; plusieurs tags |
 | U-007 | Un seul Enregistrer, accessible par **Ctrl + S** |
 | U-008 | En cas de risque de perte : **Enregistrer / Ne pas enregistrer / Annuler** avec leur sémantique distincte |

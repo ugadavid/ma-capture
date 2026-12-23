@@ -1,4 +1,4 @@
-# Mire.ps1 -Export, bureau de test et profil codex-mc010 exclusivement.
+# Mire.ps1 -Export, bureau de test et profil codex-mc016-mc010 exclusivement.
 Add-Type @"
 using System.Runtime.InteropServices;
 public static class ClipboardTest {
@@ -147,6 +147,9 @@ Test-Output avant
 Press-Control "Ouvrir $title"
 Press-Control 'Taille réelle (100 %)'
 Press-Control Flèche
+Press-Control Épaisseur
+1..5 | ForEach-Object { Send-TestKey 40 }
+Send-TestKey 13
 Invoke-Click ($r.X+375) ($r.Y+262) -130 0
 Press-Control Sélection
 Invoke-Click ($r.X+335) ($r.Y+262)
@@ -200,6 +203,6 @@ Test-Output abandon
 $events = Get-ChildItem $logs -Filter '*.jsonl' | Get-Content | ConvertFrom-Json
 $current = @($events | Where-Object session -eq $events[-1].session)
 $built = git rev-list -1 HEAD -- src global.json MaCapture.ps1
-Assert-Test (!($current | Where-Object { $_.mode -ne 'Normal' -or $_.revision -ne $built -or $_.version -ne 'alpha-0.1.10.0' })) 'identité du diagnostic'
+Assert-Test (!($current | Where-Object { $_.mode -ne 'Normal' -or $_.revision -ne $built -or $_.version -ne (Get-Item $process.Path).VersionInfo.ProductVersion })) 'identité du diagnostic'
 Assert-Test (@($current | Where-Object result -eq 'error').Count -eq 2) 'uniquement les deux verrous'
 Assert-Test (!(Get-ChildItem $logs -Filter '*.jsonl' | Select-String 'Éclair|Mire dix|Hors image|precedent|[A-Z]:\\')) 'diagnostic expurgé'

@@ -105,11 +105,11 @@ static partial class Recette
             Layout();
             Check(Has("Présentation"), "présentation");
             KeyPress(Key.D2);
-            Check(Has("Raccourcis"), "raccourcis");
+            Check(Has("Raccourcis") && All<TextBlock>().Any(x => x.Text.Contains("Ctrl + molette") && x.Text.Contains("Alt + molette")), "raccourcis");
             KeyPress(Key.NumPad3);
             Check(All<TextBlock>().Any(x => x.Text.Contains(Journal.Version) && x.Text.Contains(Journal.Revision)), "version et révision");
             KeyPress(Key.D4);
-            Check(Has("Outils"), "outils");
+            Check(Has("Outils") && All<TextBlock>().Any(x => x.Text.Contains("Apache 2.0")), "outils et licences");
             Click("Quelque chose n’a pas fonctionné");
             var exact = Field("Contenu exact");
             string original = exact.Text;
@@ -147,6 +147,12 @@ static partial class Recette
         foreach (var (screen, color, width) in new[] { (left, 0x08786d, 240), (center, 0x60429e, 300), (right, 0xc36628, 200) })
         {
             var r = screen.Area;
+            int bar = (int)(48 * screen.Scale);
+            int x = screen == left ? bar : 0, y = screen == right ? bar : 0;
+            var max = Workshop.MaximizedArea(new(r.X, r.Y, r.X + r.Width, r.Y + r.Height),
+                new(r.X + x, r.Y + y, r.X + r.Width, r.Y + r.Height - (screen == center ? bar : 0)));
+            Check(max == new Int32Rect(x, y, r.Width - x, r.Height - bar + x),
+                $"zone de travail, écran {r.X},{r.Y} à {screen.Scale:P0}");
             ScreenCapture.Pixel a = new(r.X, r.Y), b = new(r.X + r.Width - 1, r.Y + r.Height - 1);
             Check(ScreenCapture.At(screens, b) == screen && screen.Region(a, b) == r && screen.Region(b, a) == r &&
                 screen.Region(a, a).IsEmpty, $"bords et deux sens {screen.Scale:P0}");
@@ -356,7 +362,6 @@ static partial class Recette
         Click("Édition");
         Check(Has("Aucune capture en cours") && !Field("Titre").IsEnabled, "édition vide");
         Proof("vide");
-        Click("Bibliothèque");
         Click("Nouvelle capture");
         Check(normal.Bar.IsVisible && !window.IsVisible, "retour bandeau");
         normal.Bar.Hide();

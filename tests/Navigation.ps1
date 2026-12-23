@@ -1,4 +1,4 @@
-# Mire.ps1 -Navigation à 96 DPI, sur le seul profil fictif codex-mc007.
+# Mire.ps1 -Navigation à 96 DPI, sur le seul profil fictif codex-mc016-mc007.
 function Test-Pair($stage) {
     python -X utf8 "$PSScriptRoot\navigation.py" $stage
     if ($LASTEXITCODE) { throw "Échec SQLite $stage" }
@@ -95,7 +95,7 @@ Send-TestKey 27
 Confirm-Focus 'Tags'
 Confirm-Log 'annulation navigation' cancelled
 Assert-Test ((Get-Content $json -Raw | ConvertFrom-Json).tags -eq 'Partage, Essai' -and (Test-Path $png)) 'dernière saisie et PNG'
-Send-TestKey 78 -Ctrl
+Press-Control 'Nouvelle capture'
 Press-Control 'Enregistrer'
 Confirm-Log enregistrement success
 Test-Pair temoin
@@ -106,10 +106,10 @@ Confirm-Log 'annulation navigation' cancelled
 Confirm-Focus 'Tags'
 Test-Pair insertion
 try {
-    Press-Control 'Fermer'
+    Press-Control 'Nouvelle capture'
     Press-Control 'Enregistrer'
     Confirm-Log enregistrement error
-    Assert-Test (Find-Control 'Capture non enregistrée') 'fermeture empêchée'
+    Assert-Test (Find-Control 'Capture non enregistrée') 'nouvelle capture empêchée'
     Test-Pair echec1
     Save-Proof echec
 } finally { Test-Pair retirer }
@@ -143,7 +143,7 @@ Set-Field 'Commentaire' 'Fin'
 Send-TestKey 35 -Ctrl
 [Pointer]::keybd_event(88,0,0,0)
 [Pointer]::keybd_event(88,0,2,0)
-Send-TestKey 78 -Ctrl
+Press-Control 'Nouvelle capture'
 Confirm-Focus 'Annuler'
 Save-Proof navigation
 Press-Control 'Annuler'
@@ -168,7 +168,7 @@ Press-Control 'Texte'
 $r = (Get-AppWindow).Current.BoundingRectangle
 Invoke-Click ($r.X+322) ($r.Y+425)
 Set-Field "Texte sur l’image" 'Annotation'
-Press-Control 'Bibliothèque'
+Press-Control 'Nouvelle capture'
 Send-TestKey 27
 Confirm-Log 'annulation navigation' cancelled
 Confirm-Focus "Texte sur l’image"
@@ -180,7 +180,7 @@ Set-Field "Texte sur l’image" 'Deux'
 Send-TestKey 13
 Wait-Paint 460
 Assert-Test (((Get-Content $json -Raw | ConvertFrom-Json).annotations.text -join ',') -ceq 'Annotation,Deux') 'nouveau texte distinct après reprise'
-Send-TestKey 78 -Ctrl
+Press-Control 'Nouvelle capture'
 Press-Control 'Ne pas enregistrer'
 Confirm-Log abandon success
 Test-Pair modifiee
@@ -262,7 +262,7 @@ Press-Control 'Supprimer'
 Confirm-Log suppression success
 Test-Pair final
 Press-Control 'Ouvrir Temoin'
-(Get-AppWindow).GetCurrentPattern([TransformPattern]::Pattern).Resize(740,540)
+(Get-AppWindow).GetCurrentPattern([TransformPattern]::Pattern).Resize(680,540)
 Wait-Paint
 Press-Control 'Enregistrer'
 Press-Control 'Supprimer'

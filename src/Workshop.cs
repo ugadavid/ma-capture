@@ -1,3 +1,6 @@
+using System.Runtime.InteropServices;
+using System.Windows.Automation;
+using System.Windows.Interop;
 using System.Windows.Shell;
 using System.Windows.Threading;
 
@@ -78,9 +81,12 @@ sealed partial class Workshop
                 else window.Dispatcher.BeginInvoke(Quit);
             };
         }
+        Main.SourceInitialized += (_, _) =>
+            HwndSource.FromHwnd(new WindowInteropHelper(Main).Handle).AddHook(MainBounds);
         Main.StateChanged += (_, _) =>
         {
             if (Main.WindowState != WindowState.Minimized) previousState = Main.WindowState;
+            UpdateMaximize();
         };
         Main.PreviewMouseDown += (_, e) =>
         {
@@ -89,12 +95,108 @@ sealed partial class Workshop
             ignoreRepeatClick = false;
             priorFocus = Keyboard.FocusedElement as TextBox;
         };
-        Main.PreviewKeyUp += (_, _) => priorFocus = null;
+        Main.PreviewKeyUp += (_, e) =>
+        {
+            priorFocus = null;
+            if (altScroll && (e.Key == Key.System ? e.SystemKey : e.Key) is Key.LeftAlt or Key.RightAlt)
+            {
+                e.Handled = true;
+                altScroll = false;
+            }
+        };
+        Main.Deactivated += (_, _) => altScroll = false;
         Main.SizeChanged += (_, e) =>
         {
             if (page.Children.Count == 0 || e.PreviousSize.Width == 0) return;
-            if (Breakpoint(e.PreviousSize.Width) != Breakpoint(e.NewSize.Width)) Render();
+            if (Breakpoint(e.PreviousSize.Width) == Breakpoint(e.NewSize.Width)) return;
+            var input = Keyboard.FocusedElement as TextBox;
+            int start = input?.SelectionStart ?? 0, length = input?.SelectionLength ?? 0;
+            Render();
+            if (input != null && cancelDialog == null && textInput == null)
+            {
+                var field = AutomationProperties.GetName(input) switch
+                {
+                    "Recherche" => searchField, "Titre" => titleField, "Tags" => tagsField,
+                    "Commentaire" => commentField, "Description" => descriptionField, _ => null
+                };
+                if (field?.Focus() == true) field.Select(start, length);
+            }
         };
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct MonitorInfo
+    {
+        public int Size;
+        public Bounds Screen, Work;
+        public int Flags;
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    internal readonly record struct Bounds(int Left, int Top, int Right, int Bottom);
+    [StructLayout(LayoutKind.Sequential)]
+    struct MinMaxInfo
+    {
+        public ScreenCapture.Pixel Reserved, MaxSize, MaxPosition, MinTrack, MaxTrack;
+    }
+
+    [DllImport("user32")] static extern nint MonitorFromWindow(nint hwnd, int flags);
+    [DllImport("user32", EntryPoint = "GetMonitorInfoW")] static extern bool GetMonitorInfo(nint monitor, ref MonitorInfo info);
+    [DllImport("user32")] static extern uint GetDpiForWindow(nint hwnd);
+    [DllImport("user32")] static extern bool IsZoomed(nint hwnd);
+
+    static bool MonitorArea(nint hwnd, out MonitorInfo info)
+    {
+        info = new() { Size = Marshal.SizeOf<MonitorInfo>() };
+        return GetMonitorInfo(MonitorFromWindow(hwnd, 2), ref info);
+    }
+
+    // WM_GETMINMAXINFO attend la position relative au moniteur et des tailles en pixels physiques.
+    internal static Int32Rect MaximizedArea(Bounds screen, Bounds work) =>
+        new(work.Left - screen.Left, work.Top - screen.Top, work.Right - work.Left, work.Bottom - work.Top);
+
+    nint MainBounds(nint hwnd, int message, nint id, nint data, ref bool handled)
+    {
+        if (message != 0x24 || !MonitorArea(hwnd, out var monitor)) return 0;
+        var area = MaximizedArea(monitor.Screen, monitor.Work);
+        var limits = Marshal.PtrToStructure<MinMaxInfo>(data);
+        limits.MaxPosition = new(area.X, area.Y);
+        limits.MaxSize = new(area.Width, area.Height);
+        double scale = GetDpiForWindow(hwnd) / 96d;
+        limits.MinTrack = new((int)Math.Ceiling(Main.MinWidth * scale), (int)Math.Ceiling(Main.MinHeight * scale));
+        Marshal.StructureToPtr(limits, data, false);
+        handled = true;
+        return 0;
+    }
+
+    Button? maximize;
+    void UpdateMaximize()
+    {
+        if (maximize == null) return;
+        bool large = Main.WindowState == WindowState.Maximized;
+        string name = large ? "Restaurer" : "Agrandir";
+        maximize.Content = Icon(large ? Symbol.Restore : Symbol.Maximize, 19, "#50627e");
+        maximize.ToolTip = name;
+        AutomationProperties.SetName(maximize, name);
+    }
+
+    void ToggleMaximize()
+    {
+        long start = Stopwatch.GetTimestamp();
+        bool large = Main.WindowState != WindowState.Maximized;
+        if ((textInput ?? priorFocus) is TextBox { IsVisible: true } field) field.Focus();
+        Main.WindowState = large ? WindowState.Maximized : WindowState.Normal;
+        Main.UpdateLayout();
+        var hwnd = new WindowInteropHelper(Main).Handle;
+        bool ok = IsZoomed(hwnd) == large && MainShown;
+        if (ok && large)
+        {
+            var a = root.PointToScreen(new());
+            var b = root.PointToScreen(new(root.ActualWidth, root.ActualHeight));
+            ok = MonitorArea(hwnd, out var m) && a.X >= m.Work.Left && a.Y >= m.Work.Top &&
+                b.X <= m.Work.Right && b.Y <= m.Work.Bottom;
+        }
+        log.Check("fenêtre", large ? "agrandie dans la zone de travail" : "restaurée",
+            ok ? "état vérifié" : "écart", ok, "changement demandé", start);
     }
 
     double LayoutWidth => Main.WindowState == WindowState.Maximized ? Main.ActualWidth : Main.Width;
@@ -229,10 +331,20 @@ sealed partial class Workshop
     void FitHeight(double desired)
     {
         if (Main.WindowState != WindowState.Normal || Main.Height != automaticHeight) return;
-        var area = SystemParameters.WorkArea;
-        automaticHeight = Math.Min(area.Height, desired);
-        if (Main.IsVisible)
-            Main.Top = Math.Clamp(Main.Top + (Main.Height - automaticHeight) / 2, area.Top, area.Bottom - automaticHeight);
+        double height = SystemParameters.WorkArea.Height;
+        var hwnd = new WindowInteropHelper(Main).Handle;
+        if (hwnd != 0 && MonitorArea(hwnd, out var monitor))
+        {
+            double scale = GetDpiForWindow(hwnd) / 96d;
+            height = (monitor.Work.Bottom - monitor.Work.Top) / scale;
+            if (Main.IsVisible)
+            {
+                double y = (Main.PointToScreen(new()).Y - monitor.Work.Top) / scale;
+                double target = Math.Min(height, desired);
+                Main.Top += Math.Clamp(y + (Main.Height - target) / 2, 0, height - target) - y;
+            }
+        }
+        automaticHeight = Math.Min(height, desired);
         Main.Height = automaticHeight;
     }
 
@@ -312,14 +424,17 @@ sealed partial class Workshop
         }
         var tabs = Section(Row(Tab("Édition", true, editing ? Symbol.Pencil : Symbol.Edit),
             Tab("Bibliothèque", false, editing ? Symbol.Gallery : Symbol.Photos).Pad(4)).Pad(10), narrow ? 189 : 221);
+        maximize = IconButton(Symbol.Maximize, "Agrandir", ToggleMaximize);
+        UpdateMaximize();
         var tools = Row(IconButton(editing ? Symbol.Help : Symbol.Question, "Aide", () => Help(Main)),
-            MinimizeButton(false, 34).Pad(7),
+            MinimizeButton(false, 34).Pad(7), maximize.Pad(7),
             IconButton(editing ? Symbol.Exit : Symbol.Cross, "Fermer", Quit).Pad(7)).Pad(0, 0, 14);
         if (!demo)
             tools.Children.Insert(0, ChoiceButton("ZIP", Label("ZIP", 12, Violet, Bold),
                 b => Menu(b, [("Sauvegarder", () => ChooseZip(false)), ("Restaurer", () => ChooseZip(true))]),
                 68, 34).Pad(0, 0, 7));
         heading = Label("", 16, "#25304e", Heavy);
+        heading.SetBinding(FrameworkElement.ToolTipProperty, new System.Windows.Data.Binding("Text") { Source = heading });
         heading.Text = editing ? DraftTitle : $"Bibliothèque — {records.Count} capture{(records.Count == 1 ? "" : "s")}";
         heading.FontSize = LayoutWidth <= 930 ? 13 : editing ? 17 : 16;
         heading.FontWeight = editing ? Bold : Heavy;
@@ -332,15 +447,16 @@ sealed partial class Workshop
         head.Background = Fade(White, "#fcfcff");
         head.MouseLeftButtonDown += (_, e) =>
         {
-            if (e.ClickCount == 2) Main.WindowState = Main.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+            if (e.ClickCount == 2) ToggleMaximize();
             else Main.DragMove();
         };
         return head;
     }
 
-    Border Footer(UIElement state, UIElement actions, int height)
+    Border Footer(UIElement state, UIElement actions, int height, bool stacked = false)
     {
-        var footer = Size(Box(Docked(Dock.Right, actions, state).Pad(16, 0, 16), White, edge: "#e0e4f0"), 0, height);
+        Panel content = stacked ? Stack(state, actions) : Docked(Dock.Right, actions, state);
+        var footer = Size(Box(content.Pad(16, 0, 16), White, edge: "#e0e4f0"), 0, stacked ? 80 : height);
         footer.BorderThickness = new(0, 1, 0, 0);
         footer.Background = Fade(White, "#fbfbff");
         return footer;

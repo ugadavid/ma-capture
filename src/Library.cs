@@ -106,8 +106,10 @@ sealed partial class Workshop
     }
 
     Border LibraryFooter() => Footer(Label("Bibliothèque locale · Captures réalisées dans Ma Capture uniquement", 11, "#959aac"),
-        Btn("Nouvelle capture", Row(Icon(Symbol.Add, 17, Violet), Label("Nouvelle capture", 12, "#6347bc", Bold).Pad(7)),
-            NewCapture, 148, 37, "#efe9ff", "#d7c9f5", 10), 61);
+        NewCaptureButton(), 61);
+
+    Button NewCaptureButton() => Btn("Nouvelle capture", Row(Icon(Symbol.Add, 17, Violet), Label("Nouvelle capture", 12, "#6347bc", Bold).Pad(7)),
+            NewCapture, 148, 37, "#efe9ff", "#d7c9f5", 10);
 
     UIElement Library()
     {

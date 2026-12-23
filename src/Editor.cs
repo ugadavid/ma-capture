@@ -156,22 +156,25 @@ sealed partial class Workshop
         {
             if (remove.IsVisible && editing && draft != null) Delete(draft);
         }, 111);
-        return Footer(Docked(Dock.Left, Label("▧", 20, "#4a5e88").Pad(0, 0, 8), status),
-            Row(deleteButton, export.Pad(8),
-                Command("Enregistrer", Symbol.Save, () => Save(), 158, true).Pad(8)), 69);
+        var state = Docked(Dock.Left, Label("▧", 20, "#4a5e88").Pad(0, 0, 8), status);
+        var actions = Row(deleteButton, export.Pad(8),
+            Command("Enregistrer", Symbol.Save, () => Save(), 158, true).Pad(8), NewCaptureButton().Pad(8));
+        actions.HorizontalAlignment = Right;
+        status.TextWrapping = TextWrapping.Wrap;
+        return Footer(state, actions, 69, LayoutWidth <= 760);
     }
 
     UIElement Editor()
     {
-        bool tiny = Main.Width <= 760;
-        double left = tiny ? 57 : Main.Width <= 1050 ? 125 : 153;
-        double right = tiny ? 228 : Main.Width <= 1050 ? 290 : 340;
+        bool tiny = LayoutWidth <= 760;
+        double left = tiny ? 76 : LayoutWidth <= 1050 ? 125 : 153;
+        double right = tiny ? 228 : LayoutWidth <= 1050 ? 290 : 340;
         var grid = new Grid().Pad(9, 11, 9, 9);
         grid.ColumnDefinitions.Add(new() { Width = new(left) });
         grid.ColumnDefinitions.Add(new() { Width = new(8) });
         grid.ColumnDefinitions.Add(new() { Width = new(1, GridUnitType.Star), MinWidth = 215 });
         grid.ColumnDefinitions.Add(new() { Width = new(8) });
-        var doc = new ColumnDefinition { Width = new(Math.Min(Main.Width - left - 260, panelWidth ?? right)), MinWidth = 220 };
+        var doc = new ColumnDefinition { Width = new(Math.Min(LayoutWidth - left - 260, panelWidth ?? right)), MinWidth = 220 };
         grid.ColumnDefinitions.Add(doc);
         void Panel(int column, UIElement child)
         {
@@ -212,7 +215,7 @@ sealed partial class Workshop
                 var icon = Icon((Symbol)((int)Symbol.Select + i), 19, color);
                 var b = buttons[i];
                 b.Background = BrushOf(active ? "#e7dcfe" : "Transparent");
-                b.Content = tiny ? icon : Row(icon, Label(names[i], 13, color, active ? Bold : Semi).Pad(Main.Width <= 1050 ? 5 : 11)).Pad(Main.Width <= 1050 ? 0 : 11);
+                b.Content = tiny ? icon : Row(icon, Label(names[i], 13, color, active ? Bold : Semi).Pad(LayoutWidth <= 1050 ? 5 : 11)).Pad(LayoutWidth <= 1050 ? 0 : 11);
                 b.HorizontalContentAlignment = tiny ? HorizontalAlignment.Center : Left;
             }
         }
@@ -230,7 +233,7 @@ sealed partial class Workshop
         var widthLabel = Label("", 12, "#4d5a78");
         void Highlight()
         {
-            widthLabel.Text = tiny ? $"{thickness}" : $"{thickness} px";
+            widthLabel.Text = tiny ? $"{StyleWidth}" : $"{StyleWidth} px";
             for (int i = 0; i < colors.Length; i++)
             {
                 var b = (Button)palette.Children[i];
@@ -250,12 +253,16 @@ sealed partial class Workshop
         }
         refreshStyle = Highlight;
         Highlight();
-        var widths = Choice("Épaisseur", "", ["2 px", "4 px", "7 px"], val =>
+        var widths = ChoiceButton("Épaisseur", widthLabel, button =>
         {
-            thickness = val[0] - '0';
-            ApplyStyle();
-        }, h: 37, display: widthLabel);
-        if (tiny) widths.Padding = new(3, 0, 3, 0);
+            var values = StylingText ? Mark.TextWeights : Mark.StrokeWidths;
+            Menu(button, values.Select(value => ($"{value} px", (Action)(() =>
+            {
+                StyleWidth = value;
+                ApplyStyle();
+            }))));
+        }, h: 37);
+        if (tiny) widths.Padding = new(2, 0, 2, 0);
         Available(widths, draft != null);
         options.Children.Add(Size(Box(null, "#edf0f7"), 0, 1).Pad(0, 8, 0, 13));
         if (!tiny) options.Children.Add(Label("Couleur", 11, "#43516a", Bold).Pad(7));
@@ -264,9 +271,9 @@ sealed partial class Workshop
         options.Children.Add(widths.Pad(tiny ? 0 : 7, 7, tiny ? 0 : 7));
         var back = Mini(Symbol.Undo, "Annuler · Ctrl + Z", () => History(false), true);
         var forward = Mini(Symbol.Redo, "Rétablir · Ctrl + Y", () => History(true), true);
-        var actions = tiny ? Stack(back, forward) : Row(back, forward.Pad(Main.Width <= 1050 ? 7 : 21));
+        var actions = tiny ? Stack(back, forward) : Row(back, forward.Pad(LayoutWidth <= 1050 ? 7 : 21));
         actions.HorizontalAlignment = HorizontalAlignment.Center;
-        return Docked(Dock.Bottom, Stack(Size(Box(null, "#edf0f7"), 0, 1).Pad(0, 0, 0, 12), actions), Scroll(options)).Pad(Main.Width <= 1050 ? 6 : 10, 12, Main.Width <= 1050 ? 6 : 10, 11);
+        return Docked(Dock.Bottom, Stack(Size(Box(null, "#edf0f7"), 0, 1).Pad(0, 0, 0, 12), actions), Scroll(options)).Pad(LayoutWidth <= 1050 ? 6 : 10, 12, LayoutWidth <= 1050 ? 6 : 10, 11);
     }
 
     Button Mini(Symbol symbol, string name, Action action, bool history = false)

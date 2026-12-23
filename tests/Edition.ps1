@@ -1,4 +1,4 @@
-# Mire.ps1 -Edition sur le profil fictif codex-mc005, 96 DPI.
+# Mire.ps1 -Edition sur le profil fictif codex-mc016-mc005, 96 DPI.
 function Test-Storage($stage) {
     python -X utf8 "$PSScriptRoot\edition.py" $stage
     if ($LASTEXITCODE) { throw "Échec de la vérification $stage" }
@@ -198,10 +198,24 @@ Send-TestKey 90 -Ctrl
 Send-TestKey 89 -Ctrl
 Confirm-Clean
 Save-Proof 'final'
+function Invoke-Wheel([int]$delta,[int]$modifier=0) {
+    if ($modifier) { [Pointer]::keybd_event($modifier,0,0,0) }
+    try { [Pointer]::mouse_event(2048,0,0,$delta); Wait-Paint }
+    finally { if ($modifier) { [Pointer]::keybd_event($modifier,0,2,0) } }
+    Wait-Paint 100
+}
+Press-Control 'Taille réelle (100 %)'
 Move-Pointer ($r.X+505) ($r.Y+397)
-[Pointer]::mouse_event(2048,0,0,120)
-Wait-Paint
-Confirm-Log zoom success
+foreach ($key in 0,18) {
+    Invoke-Wheel -120 $key
+    Invoke-Wheel 120 $key
+    Assert-Test (Find-Control '100 %') "image entièrement visible, sans zoom touche $key"
+}
+Invoke-Wheel 120 17
+Assert-Test (Find-Control '120 %') 'Ctrl molette avant'
+Invoke-Wheel -120 17
+Assert-Test (Find-Control '100 %') 'Ctrl molette arrière'
+Confirm-Clean
 Save-Proof 'molette'
 Press-Control 'Taille réelle (100 %)'
 Press-Control 'Zoom avant'
@@ -212,8 +226,40 @@ $view = (Get-AppWindow).FindAll([TreeScope]::Descendants, [PropertyCondition]::n
     [AutomationElement]::IsScrollPatternAvailableProperty, $true)) |
     ForEach-Object { $_.GetCurrentPattern([ScrollPattern]::Pattern) } |
     Where-Object { $_.Current.HorizontallyScrollable -and $_.Current.VerticallyScrollable } | Select-Object -First 1
+function Read-Offsets($zoom) {
+    $s = $view.Current
+    $x = [math]::Round($s.HorizontalScrollPercent,3)
+    $y = [math]::Round($s.VerticalScrollPercent,3)
+    Assert-Test (Find-Control "$zoom %") "zoom $zoom %, décalages en % X=$x Y=$y"
+    return @($x,$y)
+}
+$view.SetScrollPercent(50,50)
+Wait-Paint
+Move-Pointer ($r.X+320) ($r.Y+280)
+$initial = Read-Offsets 160
+foreach ($key in 0,18) {
+    $axis = [int]($key -eq 0)
+    $focus = [AutomationElement]::FocusedElement.Current.Name
+    Invoke-Wheel -120 $key
+    $after = Read-Offsets 160
+    Assert-Test ($after[$axis] -gt $initial[$axis] -and $after[1-$axis] -eq $initial[1-$axis]) "axe $axis seul"
+    Invoke-Wheel 120 $key
+    $back = Read-Offsets 160
+    Assert-Test (($back -join ',') -eq ($initial -join ',') -and [AutomationElement]::FocusedElement.Current.Name -eq $focus) 'retour et focus'
+}
+Invoke-Wheel 120 17
+$larger = Read-Offsets 180
+Invoke-Wheel -120 17
+$back = Read-Offsets 160
+Assert-Test ([math]::Abs($back[0]-$initial[0]) -lt 1 -and [math]::Abs($back[1]-$initial[1]) -lt 1) 'ancrage aller-retour'
 $view.SetScrollPercent(100,100)
 Wait-Paint
+foreach ($key in 0,18) {
+    Invoke-Wheel -120 $key
+    $limit = Read-Offsets 160
+    Assert-Test ($limit[0] -eq 100 -and $limit[1] -eq 100) 'butée sans autre action'
+}
+Confirm-Clean
 Save-Proof 'decale'
 $corner = [Drawing.Bitmap]::new("$out\decale.png")
 try {

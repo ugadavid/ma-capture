@@ -1,4 +1,4 @@
-# Scénario de Mire.ps1 -Annotations. Profil fictif codex-mc004 initialement vide.
+# Scénario de Mire.ps1 -Annotations. Profil fictif codex-mc016-mc004 initialement vide.
 function Test-Drawing {
     python -X utf8 "$PSScriptRoot\annotations.py" @args
     if ($LASTEXITCODE) { throw "Échec de la vérification $args" }
@@ -107,7 +107,13 @@ Assert-Test ((Find-Control 'Capture enregistrée') -and !(Test-Path $json)) 'sé
 Press-Control 'Sélection'
 Invoke-Mark 422 66
 Press-Control 'Couleur #2a85d6'
-Select-Width 1
+Select-Width 5
+Wait-Paint 480
+Assert-Test ((Read-Draft).annotations[1].width -eq 20) '20 px sur sélection'
+Send-TestKey 90 -Ctrl
+Wait-Paint 480
+Assert-Test ((Read-Draft).annotations[1].width -eq 7) 'annulation à 7 px'
+Send-TestKey 89 -Ctrl
 Wait-Paint 480
 Assert-Test ((Read-Draft).capture_id -eq 1 -and !(Test-Path $png)) 'JSON seul sur une fiche archivée'
 Copy-Item $json "$out\modifie.json"
@@ -145,6 +151,7 @@ Press-Control 'Zoom avant'
 Press-Control 'Zoom avant'
 Press-Control 'Zoom avant'
 Press-Control 'Ligne'
+Select-Width 6
 $view = (Get-AppWindow).FindAll([TreeScope]::Descendants, [PropertyCondition]::new(
     [AutomationElement]::IsScrollPatternAvailableProperty, $true)) |
     ForEach-Object { $_.GetCurrentPattern([ScrollPattern]::Pattern) } |
@@ -164,7 +171,7 @@ try {
 Invoke-Click ($r.X+$x-32) ($r.Y+$y-32) -96 -48
 Wait-Paint 460
 $line = (Read-Draft).annotations[5]
-Assert-Test ($line.tool -eq 'Ligne' -and [Math]::Abs($line.a.x-520) -lt 2 -and [Math]::Abs($line.a.y-310) -lt 2 -and
+Assert-Test ($line.tool -eq 'Ligne' -and $line.width -eq 30 -and [Math]::Abs($line.a.x-520) -lt 2 -and [Math]::Abs($line.a.y-310) -lt 2 -and
     [Math]::Abs($line.b.x-460) -lt 2 -and [Math]::Abs($line.b.y-280) -lt 2) 'coordonnées originales à 160 % après défilement'
 Press-Control 'Adapter'
 Press-Control 'Texte'

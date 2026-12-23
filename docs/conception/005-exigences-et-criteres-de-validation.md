@@ -58,7 +58,7 @@ La lettre n’impose aucun framework de test ni seuil de couverture arbitraire. 
 | EX-06 | Champs documentaires facultatifs | **Enregistrer** fonctionne même si le titre par défaut est la seule valeur textuelle présente | A+M |
 | EX-07 | **Un seul** bouton Enregistrer et **Ctrl + S** | Bouton et raccourci produisent le même effet, sans dialogue documentaire préalable | A+M |
 | EX-08 | Enregistrer capture, annotations et fiche ensemble sur le plan fonctionnel | Après fermeture puis réouverture, toutes les données du dernier enregistrement sont retrouvées | A |
-| EX-09 | Nouvelle capture possible après succès d’Enregistrer | Aucun classement supplémentaire ni deuxième bouton n’est exigé avant de recommencer | M |
+| EX-09 | Nouvelle capture possible après succès d’Enregistrer | + Nouvelle capture disponible aussi dans l’éditeur vide. Comme Ctrl + N, ouvre le bandeau sans prise. Vérifier les trois choix et le maintien dans l’éditeur en cas d’échec | M |
 | EX-10 | Une seule capture non archivée active | Une nouvelle capture ne peut pas écraser un provisoire non enregistré sans appliquer le dialogue à trois choix | A+M |
 
 **Précision EX-08 :** « ensemble » signifie un **résultat utilisateur cohérent**, pas l’obligation d’une transaction SQL interbases. Le mécanisme réel suit le document 003.
@@ -69,10 +69,10 @@ La lettre n’impose aucun framework de test ni seuil de couverture arbitraire. 
 |---|---|---|---|
 | EX-11 | Outils de base : sélection, ligne, flèche, rectangle, ellipse, texte | Chaque outil dessine ou sélectionne directement dans l’éditeur | M |
 | EX-12 | Formes à contour uniquement | Un rectangle ou une ellipse laisse **visibles les pixels de l’image à l’intérieur**, quelle que soit la couleur choisie | M |
-| EX-13 | Couleurs et épaisseurs modifiables | On peut définir un style avant dessin et modifier celui d’un objet existant | M |
+| EX-13 | Couleurs et épaisseurs modifiables | Avant dessin et sur sélection, tester 2, 4 (défaut), 7, 10, 15, 20, 30 px sur lignes, flèches et contours. Retrouver 20 px après reprise, sauvegarde, réouverture, ZIP et sorties. Texte inchangé | M |
 | EX-14 | Objets rééditables | Sélectionner, déplacer, redimensionner, modifier un texte et supprimer un objet fonctionnent sans altérer l’image originale | A+M |
 | EX-15 | Annuler/Rétablir pendant la séance | **Ctrl + Z** revient sur une modification, **Ctrl + Y** la rétablit ; aucune version permanente n’est créée | A+M |
-| EX-16 | Zoom molette, 100 %, adapter à la fenêtre | Les annotations restent sur les mêmes régions de l’image originale à chaque zoom | A+M |
+| EX-16 | Zoom Ctrl + molette au pointeur, 100 %, adapter à la fenêtre | Molette verticale, Alt + molette horizontale (haut vers la gauche). Mesurer les deux axes et le zoom dans les deux sens et en butée. Tracé au même repère à 100 % et à l’export | A+M |
 | EX-17 | Réouverture dans le même éditeur | Une capture déjà archivée retrouve ses annotations **modifiables**, pas une image aplatie | A+M |
 | EX-18 | Séparer original et annotation | Un changement d’annotation modifie l’état courant des annotations, **pas** les octets du BLOB original | A |
 
@@ -164,7 +164,7 @@ Les sauvegardes/restaurations sont **manuelles**. Pas de sauvegardes planifiées
 | ID | Exigence [VALIDÉ] | Critère d'acceptation | Contrôle |
 |---|---|---|---|
 | EX-61 | Splash sans action et bandeau automatique | Splash sans bouton de continuation ; à la fin des contrôles réels il disparaît et le bandeau compact apparaît, sans délai artificiel | A+M |
-| EX-62 | Raccourci global `Ctrl + Alt + C` | Après Réduire, vérifier la restauration par la barre des tâches (taille, vue, saisie, historique, zoom, sélection, filtres et défilement). Même réduite, Échap après rappel retrouve la vue et le focus. Le raccourci affiche le bandeau de l'instance unique, sans lancer immédiatement de capture ni remplacer `Win + Maj + S` ; si indisponible, erreur gérée sans bloquer le lancement | A+M |
+| EX-62 | Raccourci global `Ctrl + Alt + C` | En Édition, Mosaïque et Liste, agrandir par bouton et double-clic. Contrôler le pied par rapport à la barre des tâches du moniteur actif et cliquer réellement. Restaurer la position et la taille, tester à 680 unités. Après Réduire, vérifier la restauration par la barre des tâches (taille, vue, saisie, historique, zoom, sélection, filtres et défilement). Même réduite, Échap après rappel retrouve la vue et le focus. Le raccourci affiche le bandeau de l'instance unique, sans lancer immédiatement de capture ni remplacer `Win + Maj + S` ; si indisponible, erreur gérée sans bloquer le lancement | A+M |
 | EX-63 | Favori persistant par capture | Actionner l'étoile modifie un booléen 0/1 de `Captures` ; l'état persiste après réouverture | A+M |
 | EX-64 | Favoris cohérents en mosaïque et liste | Le même état d'étoile et le même filtre **Favoris** fonctionnent dans les deux vues ; modifier le favori ne duplique aucune capture | A+M |
 | EX-65 | Popups applicatifs cohérents graphiquement | Les confirmations, récupérations et messages applicatifs respectent le style de `03-editeur-popup.png`, avec les boutons et conséquences définis en 002/004 ; les sélecteurs natifs de fichiers restent autorisés | M |

@@ -47,7 +47,7 @@ static partial class Recette
                 Enumerable.Repeat(color, 120 * 80 * 3).ToArray(), 360);
             var png = WorkingPng.Protect(Path.Combine(folder, name + ".png"), pixels);
             var item = new Sample(0, name, DateTime.Now, "Mires", "Un, Deux", "Essai", "Texte", false, 0,
-                [new("Rectangle", new(4, 6), new(44, 34), "#e34a65", 4)]);
+                [new("Rectangle", new(4, 6), new(44, 34), "#e34a65", 20)]);
             db.Write(item with { Size = (120, 80, png.Bytes.Length), Thumbnail = png.Thumbnail(item.Marks),
                 ImageId = db.InsertImage(png.Bytes) });
         }
@@ -168,8 +168,8 @@ static partial class Recette
         second.Restore(zip);
         Boot(b, false, 0).Bar.Hide();
         var result = second.Library().Single();
-        Check(result.Title == "A" && result.Favorite && result.Marks.Length == 1 && result.Tags == "Un, Deux"
-            && second.OpenRecord(result).SequenceEqual(first.Original(1)), "B → A après relance");
+        Check(result.Title == "A" && result.Favorite && result.Marks.Single().Width == 20 && result.Tags == "Un, Deux"
+            && second.OpenRecord(result).SequenceEqual(first.Original(1)), "B → A après relance, 20 px et original intact");
         second.ValidatePair();
         app.Shutdown();
     }

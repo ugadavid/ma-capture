@@ -7,8 +7,8 @@ import sqlite3
 import sys
 from PIL import Image
 
-root = Path(os.environ["LOCALAPPDATA"]) / "McSkys/MaCapture/profil-codex-mc005"
-out = Path("tests/obj/mc005")
+root = Path(os.environ["LOCALAPPDATA"]) / "McSkys/MaCapture/profil-codex-mc016-mc005"
+out = Path("tests/obj/mc016-mc005")
 catalog = sqlite3.connect((root / "catalogue.db").as_uri() + "?mode=rw", uri=True)
 images = sqlite3.connect((root / "images.db").as_uri() + "?mode=ro", uri=True)
 action = sys.argv[1]

@@ -7,8 +7,8 @@ import sqlite3
 import sys
 
 stage = sys.argv[1]
-root = Path(os.environ["LOCALAPPDATA"]) / "McSkys/MaCapture/profil-codex-mc007"
-out = Path("tests/obj/mc007")
+root = Path(os.environ["LOCALAPPDATA"]) / "McSkys/MaCapture/profil-codex-mc016-mc007"
+out = Path("tests/obj/mc016-mc007")
 db = sqlite3.connect((root / "catalogue.db").as_uri() + "?mode=rw", uri=True)
 images = sqlite3.connect((root / "images.db").as_uri() + "?mode=rw", uri=True)
 db.execute("pragma foreign_keys=on")

@@ -3,7 +3,14 @@ namespace MaCapture;
 sealed partial class Workshop
 {
     string tool = "Sélection", colorChoice = "#e34a65";
-    int thickness = 4, selected = -1;
+    int strokeWidth = 4, textWeight = 4, selected = -1;
+    bool StylingText => selected >= 0 ? draft!.Marks[selected].Tool == "Texte" : tool == "Texte";
+    int StyleWidth
+    {
+        get => StylingText ? textWeight : strokeWidth;
+        set { if (StylingText) textWeight = value; else strokeWidth = value; }
+    }
+    bool altScroll;
     bool fitImage = true;
     double zoom = 1; // Unités WPF par pixel source.
     readonly List<Mark[]> undo = [], redo = [];
@@ -23,7 +30,7 @@ sealed partial class Workshop
         double Dpi() => VisualTreeHelper.GetDpi(Main).DpiScaleX;
         void Resize()
         {
-            if (viewport.ActualWidth <= 24 || viewport.ActualHeight <= 24) return;
+            if (!viewport.IsDescendantOf(root) || viewport.ActualWidth <= 24 || viewport.ActualHeight <= 24) return;
             if (fitImage)
                 zoom = Math.Min((viewport.ActualWidth - 24) / ImageWidth, (viewport.ActualHeight - 24) / ImageHeight);
             zoomLabel.Text = $"{Math.Round(zoom * Dpi() * 100)} %";
@@ -32,26 +39,34 @@ sealed partial class Workshop
             surface.LayoutTransform = new ScaleTransform(zoom, zoom);
             if (selected >= 0 && textInput == null && !picture.IsMouseCaptured) PaintMarks(draft!.Marks);
         }
-        void Zoom(double? factor)
+        void Zoom(double? factor, Point? pointer = null)
         {
             if (picture.IsMouseCaptured || draft == null) return;
             long start = Stopwatch.GetTimestamp();
+            var pixel = viewport.TranslatePoint(pointer ?? new(), picture);
             fitImage = factor == null;
             if (!fitImage) zoom = factor!.Value / Dpi();
             Resize();
             viewport.UpdateLayout();
-            textInput?.Focus();
+            if (pointer is Point anchor)
+            {
+                var shift = picture.TranslatePoint(pixel, viewport) - anchor;
+                viewport.ScrollToHorizontalOffset(viewport.HorizontalOffset + shift.X);
+                viewport.ScrollToVerticalOffset(viewport.VerticalOffset + shift.Y);
+                viewport.UpdateLayout();
+            }
+            else textInput?.Focus();
             var size = picture.TransformToAncestor(viewport).TransformBounds(new Rect(picture.RenderSize));
             bool ok = picture.IsVisible && Math.Abs(size.Width - ImageWidth * zoom) < 1 &&
                 Math.Abs(size.Height - ImageHeight * zoom) < 1;
-            log.Check("zoom", "taille de l’image", ok ? "dimensions vérifiées" : "écart", ok, "vue ajustée", start);
+            if (pointer == null || !ok) log.Check("zoom", "taille de l’image", ok ? "dimensions vérifiées" : "écart", ok, "vue ajustée", start);
             if (!ok) Notify("Impossible de vérifier le zoom.");
         }
-        void Step(int direction)
+        void Step(int direction, Point? pointer = null)
         {
             double current = zoom * Dpi();
             double step = current <= .2 && direction < 0 ? current / 2 : .2;
-            Zoom(Math.Clamp(Math.Round(current + direction * step, 3), .01, Math.Max(8, current)));
+            Zoom(Math.Clamp(Math.Round(current + direction * step, 3), .01, Math.Max(8, current)), pointer);
         }
         var actual = Btn("Taille réelle (100 %)", zoomLabel, () => Zoom(1), 60, 34, White, "#e2e5f0", 9);
         actual.ToolTip = "Taille réelle (100 %)";
@@ -93,7 +108,26 @@ sealed partial class Workshop
             viewport.HorizontalContentAlignment = HorizontalAlignment.Center;
             viewport.VerticalContentAlignment = VerticalAlignment.Center;
             viewport.SizeChanged += (_, _) => Resize();
-            viewport.PreviewMouseWheel += (_, e) => { Step(Math.Sign(e.Delta)); e.Handled = true; };
+            viewport.PreviewMouseWheel += (_, e) =>
+            {
+                e.Handled = true;
+                if (picture.IsMouseCaptured || e.Delta == 0) return;
+                double distance = 48d * e.Delta / 120;
+                switch (Keyboard.Modifiers)
+                {
+                    case ModifierKeys.None:
+                        viewport.ScrollToVerticalOffset(viewport.VerticalOffset - distance);
+                        break;
+                    case ModifierKeys.Alt:
+                        altScroll = true;
+                        viewport.ScrollToHorizontalOffset(viewport.HorizontalOffset - distance);
+                        break;
+                    case ModifierKeys.Control:
+                        Step(Math.Sign(e.Delta), e.GetPosition(viewport));
+                        break;
+                }
+                viewport.UpdateLayout();
+            };
             Gestures();
         }
         return Docked(Dock.Top, bar, area);
@@ -126,9 +160,9 @@ sealed partial class Workshop
         {
             var mark = draft!.Marks[index];
             colorChoice = mark.Color;
-            thickness = mark.Width;
-            refreshStyle();
+            StyleWidth = mark.Width;
         }
+        refreshStyle();
         PaintMarks(draft!.Marks);
     }
 
@@ -138,7 +172,7 @@ sealed partial class Workshop
         refreshStyle();
         if (selected < 0) return;
         var marks = draft!.Marks.ToArray();
-        marks[selected] = marks[selected] with { Color = colorChoice, Width = thickness };
+        marks[selected] = marks[selected] with { Color = colorChoice, Width = StyleWidth };
         if (marks[selected].Tool == "Texte") marks[selected] = marks[selected].Inside(ImageWidth, ImageHeight);
         ChangeMarks(marks);
     }
@@ -173,6 +207,7 @@ sealed partial class Workshop
         if (from.Count == 0) return;
         (forward ? undo : redo).Add(draft!.Marks);
         selected = -1;
+        refreshStyle();
         var marks = from[^1];
         from.RemoveAt(from.Count - 1);
         SetMarks(marks, forward ? "rétablir" : "annuler");
@@ -187,7 +222,7 @@ sealed partial class Workshop
             else return;
         }
         else if (e.Key == Key.Enter && Keyboard.FocusedElement is Button button &&
-            System.Windows.Automation.AutomationProperties.GetName(button) == "Réduire") return;
+            System.Windows.Automation.AutomationProperties.GetName(button) is "Réduire" or "Agrandir" or "Restaurer") return;
         else if (textInput != null && e.Key is Key.Enter or Key.Escape)
         {
             FinishText(e.Key == Key.Escape);
@@ -212,7 +247,7 @@ sealed partial class Workshop
 
     void BeginText(Point anchor)
     {
-        var mark = selected >= 0 ? draft!.Marks[selected] : new Mark("Texte", anchor, anchor, colorChoice, thickness);
+        var mark = selected >= 0 ? draft!.Marks[selected] : new Mark("Texte", anchor, anchor, colorChoice, StyleWidth);
         var input = textInput = Input("Texte sur l’image", mark.Text ?? "");
         if (selected >= 0) PaintMarks(draft!.Marks);
         input.FontWeight = mark.Weight;
@@ -239,7 +274,7 @@ sealed partial class Workshop
         {
             if (e.NewFocus is DependencyObject target && Window.GetWindow(target) == Main &&
                 System.Windows.Automation.AutomationProperties.GetName(target) is not
-                    ("Aide" or "Réduire" or "Zoom avant" or "Zoom arrière" or "Adapter" or "Taille réelle (100 %)")) FinishText();
+                    ("Aide" or "Réduire" or "Agrandir" or "Restaurer" or "Zoom avant" or "Zoom arrière" or "Adapter" or "Taille réelle (100 %)")) FinishText();
         };
     }
 
@@ -313,7 +348,7 @@ sealed partial class Workshop
         }
         Mark[] Preview(Point p)
         {
-            if (selected < 0) return [.. draft!.Marks, new(tool, anchor, p, colorChoice, thickness)];
+            if (selected < 0) return [.. draft!.Marks, new(tool, anchor, p, colorChoice, StyleWidth)];
             var next = draft!.Marks.ToArray();
             next[selected] = next[selected].Drag(handle, p - anchor, ImageWidth, ImageHeight);
             return next;

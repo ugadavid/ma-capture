@@ -6,6 +6,9 @@ using System.Windows.Forms;
 public sealed class Temoin : NativeWindow {
     [DllImport("user32")] public static extern nint GetForegroundWindow();
     [DllImport("user32")] public static extern bool IsZoomed(nint hwnd);
+    [DllImport("user32")] public static extern bool GetClientRect(nint h,[Out]int[] r);
+    [DllImport("user32")] public static extern bool ClientToScreen(nint h,[In,Out]int[] p);
+    [DllImport("user32")] public static extern uint GetDpiForWindow(nint h);
     [DllImport("user32")] public static extern bool IsIconic(nint hwnd);
     [DllImport("user32")] static extern bool RegisterHotKey(nint window,int id,uint mods,uint key);
     [DllImport("user32")] static extern bool UnregisterHotKey(nint window,int id);
@@ -51,6 +54,22 @@ function Test-Recall {
     Assert-Test ((Find-Control Rectangle) -and [Temoin]::GetForegroundWindow() -eq $barHandle) 'même bandeau au premier plan'
     Assert-Test ((Get-Fingerprint) -eq $before) 'aucune écriture des bases ou du travail'
     Confirm-Log 'rappel du bandeau' success
+}
+function Test-Footer($proof) {
+    $h = (Get-AppWindow).Current.NativeWindowHandle
+    $s = [System.Windows.Forms.Screen]::FromHandle($h)
+    $r = [int[]]::new(4)
+    $p = [int[]]::new(2)
+    Assert-Test ([Temoin]::GetClientRect($h,$r) -and [Temoin]::ClientToScreen($h,$p)) 'client en pixels du bureau'
+    $client = [System.Drawing.Rectangle]::new($p[0],$p[1],$r[2],$r[3])
+    $b = (Find-Control 'Nouvelle capture').Current.BoundingRectangle
+    Write-Host "$proof écran $($s.Bounds) travail $($s.WorkingArea) DPI $([Temoin]::GetDpiForWindow($h)) client $client bouton $b"
+    Assert-Test ($client -eq $s.WorkingArea -and $b.Left -ge $client.Left -and $b.Bottom -le $client.Bottom -and
+        $b.Right -le $client.Right -and $b.Height -eq 37 -and (Find-Control Restaurer)) 'pied dans la zone de travail'
+    Move-Pointer 5 5
+    $b = Read-Region $s.Bounds
+    $b.Save("$out\$proof.png",[System.Drawing.Imaging.ImageFormat]::Png)
+    $b.Dispose()
 }
 function Test-Minimize([int]$key=0,[switch]$Recall) {
     $hwnd = [Temoin]::GetForegroundWindow()
@@ -157,6 +176,37 @@ try {
     Send-TestKey 27
     Confirm-Log 'capture Rectangle' cancelled
     Press-Control Bibliothèque
+    $r = (Get-AppWindow).Current.BoundingRectangle
+    Invoke-Click ($r.Left+660) ($r.Top+34) 35 27
+    $moved = (Get-AppWindow).Current.BoundingRectangle
+    Assert-Test ($moved.Left -eq $r.Left+35 -and $moved.Top -eq $r.Top+27) 'glissement'
+    Move-Pointer ($moved.Left+660) ($moved.Top+34)
+    1..2 | ForEach-Object { [Pointer]::mouse_event(2); [Pointer]::mouse_event(4); Wait-Paint 75 }
+    Wait-Paint 500
+    Test-Footer mosaique
+    Press-Control 'Nouvelle capture'
+    Assert-Test ((Find-Control Rectangle) -and !(Test-Path $png)) 'clic réel mosaïque'
+    Press-Control Bibliothèque
+    Press-Control Liste
+    Test-Footer liste
+    Press-Control 'Nouvelle capture'
+    Assert-Test (Find-Control Rectangle) 'clic réel liste'
+    Press-Control Bibliothèque
+    Press-Control Édition
+    Test-Footer vide
+    Press-Control 'Nouvelle capture'
+    Assert-Test ((Find-Control Rectangle) -and !(Test-Path $png)) 'clic réel éditeur vide'
+    Press-Control Bibliothèque
+    (Find-Control Restaurer).SetFocus()
+    Send-TestKey 13
+    Wait-Paint 400
+    Assert-Test ((Get-AppWindow).Current.BoundingRectangle -eq $moved -and (Find-Control Agrandir)) 'position et dimensions restaurées'
+    (Find-Control Agrandir).SetFocus()
+    Send-TestKey 32
+    Wait-Paint 400
+    Test-Footer clavier
+    Press-Control Restaurer
+    Press-Control Mosaïque
     Test-Minimize
     Test-Minimize 32 -Recall
     Press-Control Liste
@@ -274,6 +324,14 @@ Press-Control Texte
 $r = (Get-AppWindow).Current.BoundingRectangle
 Invoke-Click ($r.Left+$r.Width/2-110) ($r.Top+$r.Height/2)
 Set-TestValue "Texte sur l’image" 'Texte Iris'
+Press-Control Restaurer
+(Get-AppWindow).GetCurrentPattern([TransformPattern]::Pattern).Resize(680,540)
+Wait-Paint 450
+Save-Proof etroit
+Press-Control Agrandir
+Test-Value "Texte sur l’image" 'Texte Iris'
+Assert-Test ([AutomationElement]::FocusedElement.Current.Name -eq "Texte sur l’image") 'saisie active après changement de largeur'
+Test-Footer editeur
 Test-Minimize
 Test-Value "Texte sur l’image" 'Texte Iris'
 Test-Minimize 32 -Recall

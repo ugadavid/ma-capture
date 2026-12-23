@@ -87,7 +87,8 @@ Les **six PNG** ci-dessous sont des prises de vue du **même prototype**, et non
 
 - Fenêtre principale organisée en **trois zones** : palette d'outils **libellés** à gauche, **grande image éditable** au centre et **fiche documentaire** à droite ; logo commun au splash, au bandeau et à la bibliothèque.
 - En haut : identification Ma Capture, accès Édition/Bibliothèque, titre et quelques outils de navigation/zoom.
-- En bas : état de sauvegarde, commande d'export et **un seul bouton Enregistrer (Ctrl + S)**. Le panneau documentaire est redimensionnable.
+- En-tête commun à la bibliothèque et à l’éditeur en mode normal — ZIP, Aide, Réduire, Agrandir / Restaurer, Fermer. Carré simple puis double en fenêtre agrandie, pied au-dessus de la barre des tâches. Le bandeau reste compact.
+- En bas, garder l’état de sauvegarde puis **Supprimer · Exporter · Enregistrer (Ctrl + S) · + Nouvelle capture**. À 680 unités, placer l’état au-dessus des commandes. Le dernier bouton reprend le style et l’alignement de la bibliothèque. Le panneau documentaire est redimensionnable.
 - Garder le style validé de la maquette : fond clair, contours fins, accent violet pour les actions sélectionnées, champs lisibles.
 
 ### Édition de l'image
@@ -95,7 +96,7 @@ Les **six PNG** ci-dessous sont des prises de vue du **même prototype**, et non
 - La capture est **directement modifiable dès son apparition**, sans autre fenêtre ni mode spécial.
 - Outils **dans la V0** : **Sélection**, **Ligne/Trait**, **Flèche**, **Rectangle**, **Ellipse**, **Texte**, couleur et épaisseur ; **Annuler/Rétablir** sur la séance.
 - Formes de mise en évidence : **contours colorés, intérieur entièrement transparent**. Les annotations restent sélectionnables, déplaçables, redimensionnables et recolorables.
-- **Zoom à la molette, 100 %, adapter à la fenêtre** ; les annotations suivent les coordonnées de l'original.
+- **Ctrl + molette** pour zoomer au pointeur, molette seule pour défiler verticalement et **Alt + molette** horizontalement (haut vers la gauche). Conserver − / +, 100 % et Adapter. Les traits et contours se règlent sur 2, 4 (défaut), 7, 10, 15, 20 ou 30 pixels source, avant et après tracé. Comme le texte, les annotations suivent les coordonnées de l'original.
 - L'image originale est immuable : annotations courantes conservées en JSON, dans `Captures`, sans versionnage permanent.
 
 ### Fiche documentaire

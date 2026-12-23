@@ -23,9 +23,10 @@ if (($Fiche -and ($Edition -or $Stockage -or $Annotations)) -or ($Stockage -and 
 if ($Reprise -and ($Demo -or $Stockage -or $Annotations -or $Edition -or $Fiche -or $Navigation -or $Bibliotheque -or $Classement -or $Export)) { throw 'Choisir une seule recette' }
 if ($Zip -and ($PSBoundParameters.Keys | Where-Object { $_ -notin 'Relance','Zip' })) { throw 'Choisir une seule recette' }
 if ($Raccourci -and ($PSBoundParameters.Keys | Where-Object { $_ -notin 'Raccourci','Installe' })) { throw 'Choisir une seule recette' }
-$mission = if ($Raccourci) { 'mc015-r' } elseif ($Zip) { 'mc012' } elseif ($Reprise) { 'mc011' } elseif ($Export) { 'mc010' } elseif ($Classement) { 'mc009' } elseif ($Bibliotheque) { 'mc008' } elseif ($Navigation) { 'mc007' } elseif ($Fiche) { 'mc006' } elseif ($Edition) { 'mc005' } elseif ($Annotations) { 'mc004' } elseif ($Stockage -or $Demo) { 'mc003' } else { 'mc015' }
+$mission = if ($Raccourci) { 'mc016-r' } elseif ($Zip) { 'mc012' } elseif ($Reprise) { 'mc011' } elseif ($Export) { 'mc010' } elseif ($Classement) { 'mc009' } elseif ($Bibliotheque) { 'mc008' } elseif ($Navigation) { 'mc007' } elseif ($Fiche) { 'mc006' } elseif ($Edition) { 'mc005' } elseif ($Annotations) { 'mc004' } elseif ($Stockage -or $Demo) { 'mc003' } else { 'mc016' }
+if ($Annotations -or $Edition -or $Navigation -or $Export) { $mission = "mc016-$mission" }
 $profileName = "codex-$mission"
-if ($mission -like 'mc015*') { $profileName += "-$PID" }
+if ($mission -in 'mc016','mc016-r') { $profileName += "-$PID" }
 function Start-Subject {
     if (!$Installe) { return & .\MaCapture.ps1 -Profil $profileName -Demo:$Demo }
     $options = @("--profile=$profileName")
@@ -143,7 +144,7 @@ function New-Witness($x,$y,$w,$h,$color,$name) {
     $g.FillRectangle([Brushes]::Gold,($w-60),0,60,60)
     $g.FillRectangle([Brushes]::Turquoise,0,($h-60),60,60)
     $g.FillRectangle([Brushes]::Orchid,($w-60),($h-60),60,60)
-    if ($mission -like 'mc015*') { $g.FillRectangle([Brushes]::SkyBlue,($w/2-9),($h/2-9),18,18) }
+    if ($mission -in 'mc016','mc016-r') { $g.FillRectangle([Brushes]::SkyBlue,($w/2-9),($h/2-9),18,18) }
     $font = [Font]::new('Segoe UI',26,[FontStyle]::Bold)
     $g.DrawString($name,$font,[Brushes]::White,75,78)
     $font.Dispose()
@@ -272,6 +273,8 @@ try {
         $strip.TopMost = $true
         Wait-Paint 400
     }
+    Move-Pointer 410 410
+    Wait-Paint 500
     $visible = Read-Region $screen
     Assert-Test (Compare-Bitmap $visible $pattern) 'bureau entièrement fictif'
     $visible.Dispose()

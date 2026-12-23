@@ -8,8 +8,8 @@ import sys
 from PIL import Image, ImageChops, ImageStat
 
 stage = sys.argv[1]
-root = Path(os.environ["LOCALAPPDATA"]) / "McSkys/MaCapture/profil-codex-mc010"
-out = Path("tests/obj/mc010")
+root = Path(os.environ["LOCALAPPDATA"]) / "McSkys/MaCapture/profil-codex-mc016-mc010"
+out = Path("tests/obj/mc016-mc010")
 catalog = sqlite3.connect((root / "catalogue.db").as_uri() + "?mode=ro", uri=True)
 images = sqlite3.connect((root / "images.db").as_uri() + "?mode=ro", uri=True)
 original = (out / "original.png").read_bytes()
@@ -75,12 +75,12 @@ full = read("plein.png", "PNG")
 equal(full, read("decale.png", "PNG"))
 equal(full, read("plein.dib", "DIB"))
 box = ImageChops.difference(full, text).getbbox()
-assert 7 <= box[0] <= 9 and 19 <= box[1] <= 22 and 141 <= box[2] <= 143 and 38 <= box[3] <= 41, box
+assert 9 <= box[0] <= 11 and 0 <= box[1] <= 2 and 149 <= box[2] <= 151 and 58 <= box[3] <= 60, box
 # Arrondi d'un niveau à la jonction de la pointe anticrénelée et du trait.
-assert all(max(abs(a-b) for a, b in zip(full.getpixel((x, 30)), red)) <= 1 for x in range(10, 27))
+assert all(max(abs(a-b) for a, b in zip(full.getpixel((x, 30)), red)) <= 1 for x in range(12, 27))
 assert all(full.getpixel((x, 30)) == red for x in range(27, 140))
-assert full.getpixel((24, 25)) == red
-assert all(full.getpixel((x, y)) == text.getpixel((x, y)) for x, y in [(10, 26), (140, 34), (75, 25)])
+assert full.getpixel((59, 10)) == red and sum(full.getpixel((100, y)) == red for y in range(60)) == 20
+assert all(full.getpixel((x, y)) == text.getpixel((x, y)) for x, y in [(10, 26), (140, 44), (75, 15)])
 print("OK flèche seule sans poignées", box, "PNG 100 % = PNG défilé = DIB")
 jpeg("plein.jpg", full)
 assert read("plein.jpg", "JPEG").getpixel((100, 30))[0] > 200

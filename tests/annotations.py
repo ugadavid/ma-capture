@@ -7,8 +7,8 @@ import sqlite3
 import sys
 from PIL import Image
 
-root = Path(os.environ["LOCALAPPDATA"]) / "McSkys/MaCapture/profil-codex-mc004"
-out = Path("tests/obj/mc004")
+root = Path(os.environ["LOCALAPPDATA"]) / "McSkys/MaCapture/profil-codex-mc016-mc004"
+out = Path("tests/obj/mc016-mc004")
 catalog = sqlite3.connect((root / "catalogue.db").as_uri() + "?mode=rw", uri=True)
 images = sqlite3.connect((root / "images.db").as_uri() + "?mode=ro", uri=True)
 action = sys.argv[1]
@@ -50,7 +50,7 @@ assert row[:4] == (1, 1, initial["titre"], "")
 if action != "premier":
     modified = json.loads((out / "modifie.json").read_bytes())
     changed = [*marks]
-    changed[1] = dict(marks[1], color="#2a85d6", width=4)
+    changed[1] = dict(marks[1], color="#2a85d6", width=20)
     assert modified["annotations"] == changed and modified["titre"] == initial["titre"]
 assert json.loads(row[4]) == (marks if action in ("attente", "premier") else changed)
 first = out / "miniature1.png"
@@ -94,13 +94,13 @@ before = read("avant")
 assert ink(read("saisie"), 274, 470, gold, 5), "champ de saisie décalé"
 for name in ["apres", "rouverture", "repris", "final"]:
     image = read(name)
-    for box in [(263, 286, 602, 360), (661, 304, 711, 340)]:
+    for box in [(263, 286, 602, 360), (670, 311, 703, 329)]:
         assert region(image, box) == region(before, box), (name, box)
     assert ink(image, 252, 320, red) and ink(image, 613, 350, red)
     assert ink(image, 687, 279, teal if name in ("apres", "rouverture") else blue)
     for x, y in [(563, 379), (686, 450), (280, 519), (650, 519), (274, 470)]:
         assert ink(image, x, y, gold), (name, x, y)
-    print("OK", name, "contours, extrémités, texte et 26 886 pixels intérieurs")
+    print("OK", name, "contours, extrémités, texte et intérieurs transparents")
 for a, b in [("apres", "rouverture"), ("repris", "final")]:
     assert region(read(a), (190, 207, 820, 586)) == region(read(b), (190, 207, 820, 586))
 for name, color in [("miniature1", teal), ("miniature2", blue)]:

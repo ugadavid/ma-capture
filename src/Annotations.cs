@@ -9,6 +9,8 @@ namespace MaCapture;
 // A et B conservent le sens du geste, y compris pour les flèches inversées.
 sealed record Mark(string Tool, Point A, Point B, string Color, int Width, string? Text = null)
 {
+    internal static readonly int[] StrokeWidths = [2, 4, 7, 10, 15, 20, 30];
+    internal static readonly int[] TextWeights = [2, 4, 7];
     internal static readonly string[] Colors = ["#e34a65", "#7961d4", "#2a85d6", "#20b6a7", "#e3ab33"];
     internal static readonly JsonSerializerOptions Json = new()
     {
@@ -19,7 +21,7 @@ sealed record Mark(string Tool, Point A, Point B, string Color, int Width, strin
     internal static Mark[] Validate(Mark[]? marks)
     {
         if (marks == null || marks.Any(m => m == null || !Colors.Contains(m.Color) ||
-            m.Width is not (2 or 4 or 7) || m.Tool is not ("Rectangle" or "Ellipse" or "Ligne" or "Flèche" or "Texte") ||
+            !(m.Tool == "Texte" ? TextWeights : StrokeWidths).Contains(m.Width) || m.Tool is not ("Rectangle" or "Ellipse" or "Ligne" or "Flèche" or "Texte") ||
             (m.Tool == "Texte" ? string.IsNullOrWhiteSpace(m.Text) || m.TextSize is < 8 or > 200 : m.Text != null || m.TextSize != null)))
             throw new InvalidDataException();
         return marks;
@@ -124,11 +126,17 @@ static class Annotations
                     case "Ellipse": d.DrawEllipse(null, pen, b.TopLeft + new Vector(b.Width / 2, b.Height / 2), b.Width / 2, b.Height / 2); break;
                     case "Texte": d.DrawText(m.Label(), m.A); break;
                     default:
-                        d.DrawLine(pen, m.A, m.B);
+                        if (m.Tool == "Ligne" || m.Width <= 7) d.DrawLine(pen, m.A, m.B);
                         if (m.Tool == "Flèche")
                         {
-                            double angle = Math.Atan2(m.B.Y - m.A.Y, m.B.X - m.A.X);
-                            double length = Math.Min(19, (m.B - m.A).Length);
+                            var direction = m.B - m.A;
+                            double angle = Math.Atan2(direction.Y, direction.X);
+                            double length = Math.Min(m.Width <= 7 ? 19 : 3 * m.Width, direction.Length);
+                            if (m.Width > 7 && direction.Length > length * .8)
+                            {
+                                pen.EndLineCap = PenLineCap.Flat;
+                                d.DrawLine(pen, m.A, m.B - direction * (length * .8 / direction.Length));
+                            }
                             Point Wing(double a) => m.B - new Vector(length * Math.Cos(a), length * Math.Sin(a));
                             var tip = new StreamGeometry();
                             using (var c = tip.Open())
