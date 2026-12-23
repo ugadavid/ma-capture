@@ -22,7 +22,7 @@ static partial class Recette
     static void Layout()
     {
         window.UpdateLayout();
-        window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+        window.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle, CancellationToken.None, TimeSpan.FromSeconds(10));
         window.UpdateLayout();
     }
     static IEnumerable<T> Find<T>(DependencyObject d) where T : FrameworkElement
@@ -189,6 +189,16 @@ static partial class Recette
     [STAThread]
     static void Main(string[] args)
     {
+        if (args is ["--jeu64", var profile])
+        {
+            if (!System.Text.RegularExpressions.Regex.IsMatch(profile, @"\A(?:dot|codex)-[a-z0-9_-]{1,25}\z"))
+                throw new ArgumentException("Nom de profil de recette attendu");
+            var seed = new Journal(profile, false);
+            Check(!Directory.Exists(seed.DataPath) && !Directory.Exists(Path.GetDirectoryName(seed.DirectoryPath)),
+                "profil de recette inédit " + profile);
+            SeedLibrary(seed);
+            return;
+        }
         if (args.FirstOrDefault() == "--zip")
         {
             TestZip(args);

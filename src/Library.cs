@@ -19,14 +19,12 @@ sealed partial class Workshop
 
     IEnumerable<Border> Entries() => results.Child switch
     {
-        Grid cards => cards.Children.OfType<Border>(),
+        Grid cards => cards.Children.OfType<Grid>().SelectMany(cell => cell.Children.OfType<Border>()),
         Border { Child: StackPanel rows } => rows.Children.OfType<Border>(),
         _ => []
     };
 
-    // Le survol décale visuellement la carte de deux pixels, sans déplacer sa ligne.
-    double EntryTop(Border box) => box.TranslatePoint(new(), results).Y
-        - ((box.RenderTransform as TranslateTransform)?.Y ?? 0);
+    double EntryTop(Border box) => box.TranslatePoint(new(), results).Y;
 
     // Ancrer la fiche visible par identité, même si sa position dans le catalogue change.
     void RememberPosition()
@@ -269,7 +267,7 @@ sealed partial class Workshop
             count.Text.StartsWith("0 résultat");
         Panel? panel = table ? (results.Child as Border)?.Child as StackPanel : results.Child as Grid;
         if (panel == null) return false;
-        var entries = panel.Children.OfType<Border>().ToArray();
+        var entries = Entries().ToArray();
         if (entries.Length != expected.Length || expected.Select(x => x.Id).Distinct().Count() != expected.Length) return false;
         for (int i = 0; i < entries.Length; i++)
         {
@@ -423,7 +421,7 @@ sealed partial class Workshop
         return b;
     }
 
-    Border Card(Sample item)
+    Grid Card(Sample item)
     {
         var preview = Preview(item);
         var open = OpenButton(item, preview);
@@ -440,8 +438,9 @@ sealed partial class Workshop
         var pills = new WrapPanel();
         pills.Children.Add(Chip(item.Category, true));
         foreach (string t in item.Keywords.Take(2)) pills.Children.Add(Chip(t).Pad(4));
-        var card = Box(Stack(open, Stack(OpenButton(item, title), meta.Pad(0, 6, 0, 5), pills).Pad(10, 9, 10, 11)), White, 13, "#e2e5f0");
-        card.VerticalAlignment = Top;
+        var face = Box(Stack(open, Stack(OpenButton(item, title), meta.Pad(0, 6, 0, 5), pills).Pad(10, 9, 10, 11)), White, 13, "#e2e5f0");
+        double radius = face.CornerRadius.TopLeft + face.BorderThickness.Top / 2;
+        var card = Box(face, "Transparent", radius);
         BindEntry(card, item, title, star, menu, preview);
         if (demo)
         {
@@ -452,12 +451,23 @@ sealed partial class Workshop
             card.IsKeyboardFocusWithinChanged += (_, _) => Reveal();
         }
         var edge = draft?.Id == item.Id ? "#9578e7" : "#e2e5f0";
-        card.BorderBrush = BrushOf(edge);
-        card.Background = Fade(White, "#fcfbff");
-        Shadow(card);
-        card.MouseEnter += (_, _) => { card.RenderTransform = new TranslateTransform(0, -2); card.BorderBrush = BrushOf("#bcb0ec"); Shadow(card, 18, 8, .14); };
-        card.MouseLeave += (_, _) => { card.RenderTransform = null; card.BorderBrush = BrushOf(edge); Shadow(card); };
-        return card;
+        face.BorderBrush = BrushOf(edge);
+        face.Background = Fade(White, "#fcfbff");
+        Shadow(face);
+        card.MouseEnter += (_, _) => { face.RenderTransform = new TranslateTransform(0, -2); face.BorderBrush = BrushOf("#bcb0ec"); Shadow(face, 18, 8, .14); };
+        card.MouseLeave += (_, _) => { face.RenderTransform = null; face.BorderBrush = BrushOf(edge); Shadow(face); };
+
+        // WPF teste aussi les enfants qui dépassent du parent. Ce contour extérieur
+        // passif, frère de la carte, laisse voir le débordement sans le rendre cliquable.
+        var cell = new Grid { VerticalAlignment = Top };
+        cell.Children.Add(card);
+        const double width = 4;
+        cell.Children.Add(new System.Windows.Shapes.Rectangle
+        {
+            Margin = new(-width), StrokeThickness = width, Stroke = Brushes.Transparent,
+            RadiusX = radius + width / 2, RadiusY = radius + width / 2
+        });
+        return cell;
     }
 
     FrameworkElement TableRow(Sample? item)

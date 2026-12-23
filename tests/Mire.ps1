@@ -2,7 +2,7 @@
 using namespace System.Windows.Automation
 using namespace System.Drawing
 using namespace System.Windows.Forms
-param([switch]$Demo, [switch]$Stockage, [switch]$Annotations, [switch]$Relance, [switch]$Edition, [switch]$Fiche, [switch]$Navigation, [switch]$Bibliotheque, [switch]$Classement, [switch]$Export, [switch]$Reprise, [switch]$Zip, [switch]$Raccourci, [switch]$Installe)
+param([switch]$Demo, [switch]$Stockage, [switch]$Annotations, [switch]$Relance, [switch]$Edition, [switch]$Fiche, [switch]$Navigation, [switch]$Bibliotheque, [switch]$Classement, [switch]$Export, [switch]$Reprise, [switch]$Zip, [switch]$Raccourci, [switch]$Installe, [ValidatePattern('\A(?:dot|codex)-[a-z0-9_-]{1,25}\z')][string]$Survol)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms,System.Drawing,UIAutomationClient,UIAutomationTypes
 Add-Type @'
@@ -27,6 +27,12 @@ $mission = if ($Raccourci) { 'mc016-r' } elseif ($Zip) { 'mc012' } elseif ($Repr
 if ($Annotations -or $Edition -or $Navigation -or $Export) { $mission = "mc016-$mission" }
 $profileName = "codex-$mission"
 if ($mission -in 'mc016','mc016-r') { $profileName += "-$PID" }
+if ($Survol) {
+    if (!$Installe -or $PSBoundParameters.Count -ne 2) { throw 'Utiliser -Installe -Survol <profil inédit>' }
+    $profileName = $Survol
+    $mission = "survol-$Survol"
+    if (Test-Path "tests/obj/$mission") { throw 'Répertoire de preuves déjà présent' }
+}
 function Start-Subject {
     if (!$Installe) { return & .\MaCapture.ps1 -Profil $profileName -Demo:$Demo }
     $options = @("--profile=$profileName")
@@ -248,6 +254,7 @@ $process = $null
 $windows = @()
 $cursor = [Cursor]::Position
 try {
+    if ($Survol) { . "$PSScriptRoot/Survol.ps1"; return }
     $desk = New-Witness 0 0 $screen.Width $screen.Height '#1c3455' 'MC-002    /    ÉCRAN'
     $windows += $desk
     $phrase = if ($Annotations -or $Edition -or $Fiche) { 'Le café est prêt !' } else { 'A    /    RECTANGLE' }
