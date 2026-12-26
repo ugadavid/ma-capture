@@ -189,6 +189,11 @@ static partial class Recette
     [STAThread]
     static void Main(string[] args)
     {
+        if (args is ["--bas001-deplacement"])
+        {
+            Environment.ExitCode = MovingWindow();
+            return;
+        }
         if (args is ["--jeu64", var profile])
         {
             if (!System.Text.RegularExpressions.Regex.IsMatch(profile, @"\A(?:dot|codex)-[a-z0-9_-]{1,25}\z"))
@@ -211,6 +216,7 @@ static partial class Recette
         }
         Directory.CreateDirectory(Output);
         TestDisplays();
+        TestBas001();
         var pixel = BitmapSource.Create(1, 1, 96, 96, PixelFormats.Bgr24, null, new byte[] { 10, 20, 30 }, 3);
         var path = Path.Combine(Output, Path.GetRandomFileName());
         var png = WorkingPng.Protect(path, pixel);
